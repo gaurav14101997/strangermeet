@@ -912,6 +912,20 @@
             return Boolean(presenceData.online && (Date.now() - presenceData.lastSeen < 65000));
         }
 
+        function setMatchBadgeStatus(online) {
+            const matchBadge = document.getElementById('match-badge');
+            matchBadge.textContent = online ? 'Online' : 'Offline';
+            matchBadge.classList.remove(
+                'bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950', 'dark:text-emerald-400',
+                'bg-gray-100', 'text-gray-600', 'dark:bg-gray-800', 'dark:text-gray-400'
+            );
+            if (online) {
+                matchBadge.classList.add('bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950', 'dark:text-emerald-400');
+            } else {
+                matchBadge.classList.add('bg-gray-100', 'text-gray-600', 'dark:bg-gray-800', 'dark:text-gray-400');
+            }
+        }
+
         async function runBackgroundGarbageCollector() {
             if (!useFirebase || !currentUser) return;
             const now = Date.now();
@@ -1036,25 +1050,23 @@
                 const pData = snap.data();
                 state.presenceMap[partnerUid] = pData;
 
-                if (state.isFriendChat || state.friendsMap[partnerUid]) {
+                if (state.isFriendChat && state.partnerUid === partnerUid) {
                     const online = isFriendOnline(pData);
                     const statusLabel = document.getElementById('shared-interests-label');
                     const onlineDot = document.getElementById('online-dot');
-                    const matchBadge = document.getElementById('match-badge');
 
                     if (online) {
                         statusLabel.textContent = 'Online';
                         statusLabel.classList.remove('text-gray-500', 'dark:text-gray-400');
                         statusLabel.classList.add('text-emerald-600', 'dark:text-emerald-400', 'font-medium');
                         onlineDot.classList.remove('hidden');
-                        matchBadge.textContent = 'Online';
                     } else {
                         statusLabel.textContent = formatLastSeen(pData);
                         statusLabel.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'font-medium');
                         statusLabel.classList.add('text-gray-500', 'dark:text-gray-400');
                         onlineDot.classList.add('hidden');
-                        matchBadge.textContent = 'Offline';
                     }
+                    setMatchBadgeStatus(online);
                 }
             });
         }
@@ -1400,6 +1412,8 @@
             document.getElementById('match-badge').classList.remove('hidden');
             document.getElementById('friend-request-banner').classList.add('hidden');
 
+            const friendOnline = isFriendOnline(state.presenceMap[friendUid]);
+            setMatchBadgeStatus(friendOnline);
             document.getElementById('partner-avatar').textContent = state.partnerName.charAt(0).toUpperCase();
             document.getElementById('partner-name').textContent = state.partnerName;
             document.getElementById('shared-interests-label').textContent = formatLastSeen(state.presenceMap[friendUid]);
@@ -1635,6 +1649,7 @@
             document.getElementById('icebreakers-bar').classList.remove('hidden');
             document.getElementById('typing-indicator').classList.add('hidden');
             document.getElementById('match-badge').classList.remove('hidden');
+            setMatchBadgeStatus(true);
             document.getElementById('online-dot').classList.remove('hidden');
 
             document.getElementById('partner-avatar').textContent = partnerName.charAt(0).toUpperCase();
