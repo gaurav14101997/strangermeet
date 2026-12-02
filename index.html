@@ -67,6 +67,7 @@
         }
         #chat-view {
             height: calc(100dvh - 88px);
+            min-height: 420px;
         }
         .safe-bottom {
             padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -90,7 +91,9 @@
     <!-- TOP NAVIGATION BAR -->
     <header class="sticky top-0 z-40 h-14 px-3 sm:px-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
         <div class="flex items-center gap-2 cursor-pointer" onclick="leaveToLobby()">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm flex-shrink-0">
+            <img src="/favicon.png" alt="StrangerMeet Logo" class="w-8 h-8 rounded-lg object-cover shadow-sm flex-shrink-0"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <div style="display:none;" class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 items-center justify-center text-white font-bold text-base shadow-sm flex-shrink-0">
                 S
             </div>
             <span class="font-bold text-base sm:text-lg tracking-tight text-gray-900 dark:text-white">StrangerMeet</span>
@@ -170,7 +173,7 @@
                     <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
                         Display Nickname (Optional)
                     </label>
-                    <input type="text" id="alias-input" maxlength="20" placeholder="Stranger" 
+                    <input type="text" id="alias-input" maxlength="20" placeholder="Stranger"
                            class="w-full px-3.5 py-2.5 text-base sm:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:border-blue-600">
                 </div>
 
@@ -182,7 +185,7 @@
                         <span id="tag-counter" class="text-[11px] text-gray-400">0/6</span>
                     </div>
                     <div id="tags-box" class="min-h-[44px] p-1.5 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl flex flex-wrap items-center gap-1.5 focus-within:border-blue-600">
-                        <input type="text" id="interest-input" placeholder="e.g. music, gaming, cricket, movies..." 
+                        <input type="text" id="interest-input" placeholder="e.g. music, gaming, cricket, movies..."
                                class="flex-1 min-w-[140px] px-2 py-1 text-base sm:text-sm bg-transparent focus:outline-none">
                     </div>
                     <div class="mt-2 flex flex-wrap gap-1.5">
@@ -198,7 +201,7 @@
                     <span>I confirm I am 18+ years old and agree to follow the <button type="button" onclick="openLegal('terms')" class="text-blue-600 underline">Terms & Community Guidelines</button>.</span>
                 </label>
 
-                <button onclick="startMatching()" class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-base shadow-sm transition-all">
+                <button id="start-chat-btn" onclick="startMatching()" class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-base shadow-sm transition-all">
                     Start Random Chat
                 </button>
 
@@ -212,9 +215,9 @@
             </div>
         </section>
 
-        <!-- VIEW 2: ACTIVE CHAT BOX (TYPING + SEEN + CALLS WITH FRIEND GATE + AUTO-CLEANUP) -->
+        <!-- VIEW 2: ACTIVE CHAT BOX -->
         <section id="chat-view" class="hidden w-full max-w-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm flex-col overflow-hidden">
-            
+
             <div class="px-2.5 sm:px-4 py-2 sm:py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-1.5 flex-shrink-0">
                 <!-- Left: Avatar + Partner Name + Online/Last Seen -->
                 <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -236,7 +239,7 @@
 
                 <!-- Right: Compact Action Buttons -->
                 <div class="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
-                    <button onclick="handleAddFriendClick()" id="add-friend-btn" class="hidden items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 text-blue-600 dark:text-blue-400 text-xs font-semibold transition-colors" title="Add Friend">
+                    <button onclick="handleAddFriendClick()" id="add-friend-btn" class="hidden items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 text-blue-600 dark:text-blue-400 text-xs font-semibold transition-colors disabled:opacity-50" title="Add Friend">
                         <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
                         <span id="add-friend-text" class="hidden sm:inline">Add Friend</span>
                     </button>
@@ -320,7 +323,7 @@
                     </button>
 
                     <form onsubmit="handleSendMessage(event)" class="flex-1 flex items-center gap-1.5 sm:gap-2 min-w-0">
-                        <input type="text" id="message-input" disabled autocomplete="off" placeholder="Type a message..." 
+                        <input type="text" id="message-input" disabled autocomplete="off" placeholder="Type a message..."
                                class="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 text-base sm:text-sm bg-gray-100 dark:bg-gray-800 border border-transparent focus:border-blue-600 focus:bg-white dark:focus:bg-gray-900 rounded-xl focus:outline-none disabled:opacity-50">
                         <button type="submit" id="send-btn" disabled class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors flex-shrink-0">
                             Send
@@ -333,7 +336,7 @@
 
     <!-- RICH EDITORIAL CONTENT SECTION (FOR GOOGLE ADSENSE & ORGANIC SEO) -->
     <div id="adsense-info-section" class="max-w-4xl mx-auto px-4 py-8 text-slate-700 dark:text-slate-300 space-y-8">
-        
+
         <section id="how-it-works" class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 sm:p-8 shadow-sm space-y-5">
             <div class="space-y-2">
                 <h2 class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">How StrangerMeet Works</h2>
@@ -509,6 +512,22 @@
         </div>
     </div>
 
+    <!-- CUSTOM CONFIRM MODAL (WORKS IN ALL MOBILE WEBVIEW BROWSERS) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/50 items-center justify-center p-4" onclick="if(event.target===this)resolveConfirmModal(false)">
+        <div class="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-xl">
+            <h3 id="confirm-modal-title" class="font-bold text-base text-gray-900 dark:text-white">Confirm</h3>
+            <p id="confirm-modal-msg" class="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-1.5 leading-relaxed"></p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="resolveConfirmModal(false)" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-modal-ok" onclick="resolveConfirmModal(true)" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- LEGAL MODAL -->
     <div id="legalModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50" onclick="if(event.target===this)closeLegal()">
         <div class="bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full max-h-[80vh] overflow-y-auto p-6 space-y-4 shadow-xl border border-gray-200 dark:border-gray-800">
@@ -521,12 +540,12 @@
     </div>
 
     <!-- IMAGE LIGHTBOX MODAL -->
-    <div id="image-modal" onclick="closeImageModal()" class="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-4 cursor-zoom-out">
+    <div id="image-modal" onclick="closeImageModal()" class="fixed inset-0 z-50 hidden bg-black/85 items-center justify-center p-4 cursor-zoom-out">
         <img id="modal-preview-img" src="" alt="Full preview" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl object-contain">
     </div>
 
     <!-- REPORT MODAL -->
-    <div id="report-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4">
+    <div id="report-modal" class="fixed inset-0 z-50 hidden bg-black/50 items-center justify-center p-4" onclick="if(event.target===this)closeReportModal()">
         <div class="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-xl">
             <h3 class="font-bold text-base">Report Stranger</h3>
             <p class="text-xs text-gray-500 mt-1">Reporting will disconnect this chat immediately.</p>
@@ -580,11 +599,11 @@
         }
     </script>
 
-    <!-- FIREBASE + TYPING + SEEN RECEIPTS + CALL FRIEND GATE + AUTO-CLEANUP + METERED TURN WEBRTC LOGIC -->
+    <!-- FIREBASE + MATCHMAKING + TYPING + SEEN RECEIPTS + WEBRTC LOGIC -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, addDoc, getDocs, query, where, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, addDoc, getDocs, query, where, limit, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
             apiKey: "AIzaSyBN2zAmTvQDdmzO1QAxmM72nI-KoUWlN4U",
@@ -599,6 +618,7 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'strangermeet-d15c0';
         const MAX_ROOM_MESSAGES = 50;
         const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
+        const QUEUE_FRESH_MS = 45000;
 
         let firebaseConfig = defaultFirebaseConfig;
         try {
@@ -611,6 +631,7 @@
         let auth = null;
         let currentUser = null;
         let useFirebase = false;
+        let confirmResolver = null;
 
         const state = {
             alias: localStorage.getItem('sm_alias') || 'Stranger',
@@ -621,6 +642,7 @@
             partnerUid: null,
             partnerName: 'Stranger',
             isFriendChat: false,
+            friendAcceptedNotified: false,
             friendsMap: {},
             presenceMap: {},
             renderedMsgIds: new Set(),
@@ -629,7 +651,8 @@
             unsubFriends: null,
             unsubIncomingCalls: null,
             unsubPartnerPresence: null,
-            presenceHeartbeat: null
+            presenceHeartbeat: null,
+            queueHeartbeat: null
         };
 
         const rtcState = {
@@ -638,10 +661,15 @@
             remoteStream: null,
             callId: null,
             callType: 'video',
+            connected: false,
+            activeAttemptId: 0,
             incomingCallData: null,
+            lastRungCallId: null,
             unsubCallDoc: null,
             unsubCandidates: null,
             timerInterval: null,
+            ringTimeout: null,
+            disconnectTimer: null,
             seconds: 0,
             micEnabled: true,
             camEnabled: true
@@ -684,9 +712,53 @@
             document.getElementById('alias-input').value = state.alias;
         }
 
+        // Restore persisted dark mode preference
+        if (localStorage.getItem('sm_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
         document.getElementById('theme-toggle').addEventListener('click', () => {
-            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('sm_theme', isDark ? 'dark' : 'light');
         });
+
+        // Escape key closes open modals
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeLegal();
+                closeFriendsModal();
+                closeImageModal();
+                closeReportModal();
+                resolveConfirmModal(false);
+            }
+        });
+
+        // Custom Confirm Modal (works in all mobile webviews)
+        function showConfirmModal(title, message, confirmLabel = 'Confirm', isDanger = false) {
+            return new Promise((resolve) => {
+                confirmResolver = resolve;
+                document.getElementById('confirm-modal-title').textContent = title;
+                document.getElementById('confirm-modal-msg').textContent = message;
+                const okBtn = document.getElementById('confirm-modal-ok');
+                okBtn.textContent = confirmLabel;
+                okBtn.className = isDanger
+                    ? 'px-4 py-2 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700'
+                    : 'px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700';
+                const modal = document.getElementById('confirm-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+        }
+
+        window.resolveConfirmModal = (result) => {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (confirmResolver) {
+                const fn = confirmResolver;
+                confirmResolver = null;
+                fn(Boolean(result));
+            }
+        };
 
         const interestInput = document.getElementById('interest-input');
         interestInput.addEventListener('keydown', (e) => {
@@ -697,7 +769,7 @@
             }
         });
 
-        // Live Typing Emitter on Message Input
+        // Live Typing Emitter
         const messageInputEl = document.getElementById('message-input');
         messageInputEl.addEventListener('input', () => {
             if (!useFirebase || !currentUser || !state.roomId) return;
@@ -746,7 +818,7 @@
                 indicator.classList.remove('hidden');
                 typingHideTimer = setTimeout(() => {
                     indicator.classList.add('hidden');
-                }, 3200 - elapsed);
+                }, Math.max(200, 3200 - elapsed));
             } else {
                 indicator.classList.add('hidden');
             }
@@ -916,21 +988,38 @@
                     markUnreadMessagesAsSeen(state.roomId);
                 }
             });
-            window.addEventListener('beforeunload', () => {
+
+            const handleUnload = () => {
                 updateMyPresence(false);
-            });
+                if (useFirebase && currentUser) {
+                    deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid)).catch(() => {});
+                    if (state.roomId && !state.isFriendChat) {
+                        updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', state.roomId), {
+                            active: false,
+                            lastActivity: Date.now()
+                        }).catch(() => {});
+                    }
+                    if (rtcState.callId) {
+                        updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', rtcState.callId), {
+                            status: 'ended'
+                        }).catch(() => {});
+                    }
+                }
+            };
+            window.addEventListener('beforeunload', handleUnload);
+            window.addEventListener('pagehide', handleUnload);
         }
 
         async function fetchFriendsPresence(friendUids) {
             if (!useFirebase || !friendUids.length) return;
-            for (const fUid of friendUids) {
+            await Promise.all(friendUids.map(async (fUid) => {
                 try {
                     const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', fUid));
                     if (snap.exists()) {
                         state.presenceMap[fUid] = snap.data();
                     }
                 } catch (e) {}
-            }
+            }));
             updateFriendsUI();
         }
 
@@ -994,7 +1083,7 @@
                 useFirebase = false;
             }
         }
-        boot();
+        const bootPromise = boot();
 
         function listenToMyFriends() {
             const friendsCol = collection(db, 'artifacts', appId, 'public', 'data', 'user_friends', currentUser.uid, 'list');
@@ -1007,6 +1096,12 @@
                 fetchFriendsPresence(Object.keys(map));
                 updateFriendsUI();
                 updateChatHeaderActionButtons();
+
+                // If partner unfriended us while in a direct friend chat, close cleanly
+                if (state.isFriendChat && state.partnerUid && !map[state.partnerUid]) {
+                    showToast(`${state.partnerName} is no longer in your friends list`);
+                    leaveToLobby();
+                }
             }, (err) => console.error('Friends listener error:', err));
         }
 
@@ -1103,7 +1198,13 @@
         window.unfriendUser = async (friendUid) => {
             if (!useFirebase || !currentUser || !friendUid) return;
             const friendName = (state.friendsMap[friendUid] && state.friendsMap[friendUid].name) || 'this friend';
-            if (!confirm(`Remove ${friendName} from your friends list?`)) return;
+            const ok = await showConfirmModal(
+                'Unfriend User',
+                `Remove ${friendName} from your friends list? Direct calling will be disabled for both of you.`,
+                'Unfriend',
+                true
+            );
+            if (!ok) return;
 
             try {
                 await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'user_friends', currentUser.uid, 'list', friendUid));
@@ -1179,7 +1280,12 @@
                 return;
             }
             const callLabel = type === 'video' ? 'Video Call' : 'Voice Call';
-            const wantsFriend = confirm(`${callLabel} ke liye pehle ${state.partnerName} ko Add Friend karna hoga. Kya aap Friend Request bhejna chahte hain?`);
+            const wantsFriend = await showConfirmModal(
+                `${callLabel} Locked`,
+                `${callLabel} ke liye pehle ${state.partnerName} ko Add Friend karna hoga. Kya aap Friend Request bhejna chahte hain?`,
+                'Send Friend Request',
+                false
+            );
             if (wantsFriend) {
                 await handleAddFriendClick();
             }
@@ -1188,8 +1294,9 @@
         window.handleAddFriendClick = async () => {
             if (!useFirebase || !currentUser || !state.roomId || !state.partnerUid) return;
             const addText = document.getElementById('add-friend-text');
+            const addBtn = document.getElementById('add-friend-btn');
             addText.textContent = 'Sent...';
-            document.getElementById('add-friend-btn').disabled = true;
+            addBtn.disabled = true;
 
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', state.roomId);
@@ -1198,14 +1305,15 @@
                         from: currentUser.uid,
                         fromName: state.alias,
                         to: state.partnerUid,
-                        status: 'pending'
+                        status: 'pending',
+                        sentAt: Date.now()
                     }
                 });
                 showToast('Friend request sent! Accept hote hi call unlock ho jayegi.');
             } catch (err) {
                 showToast('Could not send request');
                 addText.textContent = 'Add Friend';
-                document.getElementById('add-friend-btn').disabled = false;
+                addBtn.disabled = false;
             }
         };
 
@@ -1228,7 +1336,10 @@
                     'friendRequest.status': 'accepted'
                 });
                 updateChatHeaderActionButtons();
-                appendSystemBanner(`You and ${state.partnerName} are now Friends! Voice & Video calls unlocked.`);
+                if (!state.friendAcceptedNotified) {
+                    state.friendAcceptedNotified = true;
+                    appendSystemBanner(`You and ${state.partnerName} are now Friends! Voice & Video calls unlocked.`);
+                }
             } catch (err) {
                 showToast('Error accepting request');
             }
@@ -1248,7 +1359,11 @@
 
         window.openFriendChat = async (friendUid) => {
             closeFriendsModal();
-            if (!useFirebase || !currentUser) return;
+            await bootPromise;
+            if (!useFirebase || !currentUser) {
+                showToast('Connection error. Please refresh.');
+                return;
+            }
 
             const friend = state.friendsMap[friendUid];
             if (!friend) return;
@@ -1259,6 +1374,7 @@
                 localStorage.setItem('sm_alias', rawAlias);
             }
 
+            clearMyTypingFlag();
             await notifyRoomClosed();
             cleanupSession();
 
@@ -1328,7 +1444,6 @@
             const rawAlias = document.getElementById('alias-input').value.trim();
             state.alias = rawAlias || 'Stranger';
             localStorage.setItem('sm_alias', rawAlias);
-            updateMyPresence(true);
 
             document.getElementById('lobby-view').classList.add('hidden');
             document.getElementById('adsense-info-section').classList.add('hidden');
@@ -1336,6 +1451,14 @@
             chatView.classList.remove('hidden');
             chatView.classList.add('flex');
 
+            await bootPromise;
+            if (!useFirebase || !currentUser) {
+                showToast('Could not connect to server. Please check internet and retry.');
+                leaveToLobby();
+                return;
+            }
+
+            updateMyPresence(true);
             beginSearch();
         };
 
@@ -1344,6 +1467,7 @@
             state.status = 'searching';
             state.isFriendChat = false;
             state.partnerUid = null;
+            state.friendAcceptedNotified = false;
             state.renderedMsgIds.clear();
 
             document.getElementById('searching-overlay').classList.remove('hidden');
@@ -1379,77 +1503,121 @@
             const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
 
             try {
-                const q = query(queueCol, where('status', '==', 'waiting'), limit(10));
+                const q = query(queueCol, where('status', '==', 'waiting'), limit(25));
                 const snap = await getDocs(q);
-                let matchedDoc = null;
                 const now = Date.now();
+                const candidates = [];
 
                 snap.forEach(d => {
                     const data = d.data();
-                    if (d.id !== uid && (now - (data.createdAt || 0) < 30000)) {
-                        if (!matchedDoc) matchedDoc = { id: d.id, ...data };
+                    if (d.id !== uid && (now - (data.createdAt || 0) < QUEUE_FRESH_MS)) {
+                        const theirTags = Array.isArray(data.interests) ? data.interests : [];
+                        const overlap = state.interests.filter(t => theirTags.includes(t)).length;
+                        candidates.push({ id: d.id, overlap, ...data });
                     }
                 });
 
-                if (matchedDoc) {
-                    const newRoomId = `room_${matchedDoc.id}_${uid}_${now}`;
-                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', newRoomId);
+                // Prioritize candidates with the most shared interests
+                candidates.sort((a, b) => b.overlap - a.overlap || (a.createdAt || 0) - (b.createdAt || 0));
 
-                    await setDoc(roomRef, {
-                        users: [matchedDoc.id, uid],
-                        aliases: {
-                            [matchedDoc.id]: matchedDoc.alias || 'Stranger',
-                            [uid]: state.alias
-                        },
-                        interests: {
-                            [matchedDoc.id]: matchedDoc.interests || [],
-                            [uid]: state.interests
-                        },
-                        typing: {},
-                        active: true,
-                        createdAt: now,
-                        lastActivity: now
-                    });
+                for (const candidate of candidates) {
+                    if (state.status !== 'searching') return;
+                    try {
+                        const claimed = await runTransaction(db, async (transaction) => {
+                            const qRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', candidate.id);
+                            const qSnap = await transaction.get(qRef);
+                            if (!qSnap.exists()) return null;
+                            const qData = qSnap.data();
+                            if (qData.status !== 'waiting') return null;
 
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', matchedDoc.id), {
-                        status: 'matched',
-                        roomId: newRoomId
-                    });
+                            const ts = Date.now();
+                            const newRoomId = `room_${candidate.id}_${uid}_${ts}`;
+                            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', newRoomId);
 
-                    enterConnectedRoom(newRoomId, matchedDoc.id, matchedDoc.alias || 'Stranger', matchedDoc.interests || []);
-                } else {
-                    const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
-                    await setDoc(myQueueRef, {
-                        alias: state.alias,
-                        interests: state.interests,
-                        status: 'waiting',
-                        roomId: null,
-                        createdAt: now
-                    });
+                            transaction.set(roomRef, {
+                                users: [candidate.id, uid],
+                                aliases: {
+                                    [candidate.id]: qData.alias || 'Stranger',
+                                    [uid]: state.alias
+                                },
+                                interests: {
+                                    [candidate.id]: qData.interests || [],
+                                    [uid]: state.interests
+                                },
+                                typing: {},
+                                active: true,
+                                createdAt: ts,
+                                lastActivity: ts
+                            });
 
-                    state.unsubRoom = onSnapshot(myQueueRef, async (docSnap) => {
-                        if (!docSnap.exists() || state.status !== 'searching') return;
-                        const data = docSnap.data();
-                        if (data.status === 'matched' && data.roomId) {
-                            await deleteDoc(myQueueRef).catch(() => {});
-                            const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
-                            if (rSnap.exists()) {
-                                const rData = rSnap.data();
-                                const partnerId = (rData.users || []).find(id => id !== uid);
-                                const pName = (rData.aliases && rData.aliases[partnerId]) || 'Stranger';
-                                const pTags = (rData.interests && rData.interests[partnerId]) || [];
-                                enterConnectedRoom(data.roomId, partnerId, pName, pTags);
-                            }
+                            transaction.update(qRef, {
+                                status: 'matched',
+                                roomId: newRoomId
+                            });
+
+                            return {
+                                roomId: newRoomId,
+                                partnerUid: candidate.id,
+                                partnerName: qData.alias || 'Stranger',
+                                partnerInterests: qData.interests || []
+                            };
+                        });
+
+                        if (claimed) {
+                            enterConnectedRoom(claimed.roomId, claimed.partnerUid, claimed.partnerName, claimed.partnerInterests);
+                            return;
                         }
-                    }, (err) => console.error('Queue snapshot error:', err));
+                    } catch (txErr) {
+                        // Candidate was claimed simultaneously by another user; try next candidate
+                    }
                 }
+
+                if (state.status !== 'searching') return;
+
+                // No waiting stranger found — join queue and keep entry fresh with a 15s heartbeat
+                const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
+                await setDoc(myQueueRef, {
+                    alias: state.alias,
+                    interests: state.interests,
+                    status: 'waiting',
+                    roomId: null,
+                    createdAt: Date.now()
+                });
+
+                clearInterval(state.queueHeartbeat);
+                state.queueHeartbeat = setInterval(() => {
+                    if (state.status === 'searching' && currentUser) {
+                        updateDoc(myQueueRef, { createdAt: Date.now() }).catch(() => {});
+                    } else {
+                        clearInterval(state.queueHeartbeat);
+                    }
+                }, 15000);
+
+                state.unsubRoom = onSnapshot(myQueueRef, async (docSnap) => {
+                    if (!docSnap.exists() || state.status !== 'searching') return;
+                    const data = docSnap.data();
+                    if (data.status === 'matched' && data.roomId) {
+                        clearInterval(state.queueHeartbeat);
+                        await deleteDoc(myQueueRef).catch(() => {});
+                        const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
+                        if (rSnap.exists()) {
+                            const rData = rSnap.data();
+                            const partnerId = (rData.users || []).find(id => id !== uid);
+                            const pName = (rData.aliases && rData.aliases[partnerId]) || 'Stranger';
+                            const pTags = (rData.interests && rData.interests[partnerId]) || [];
+                            enterConnectedRoom(data.roomId, partnerId, pName, pTags);
+                        }
+                    }
+                }, (err) => console.error('Queue snapshot error:', err));
             } catch (e) {
                 console.error('Matchmaking error:', e);
+                showToast('Matchmaking failed. Retrying...');
             }
         }
 
         function enterConnectedRoom(roomId, partnerUid, partnerName, partnerInterests = []) {
             if (state.status !== 'searching') return;
+            clearInterval(state.queueHeartbeat);
             if (state.unsubRoom) {
                 state.unsubRoom();
                 state.unsubRoom = null;
@@ -1459,6 +1627,7 @@
             state.roomId = roomId;
             state.partnerUid = partnerUid;
             state.partnerName = partnerName;
+            state.friendAcceptedNotified = false;
 
             const shared = state.interests.filter(t => partnerInterests.includes(t));
             document.getElementById('searching-overlay').classList.add('hidden');
@@ -1488,12 +1657,21 @@
 
             updateChatHeaderActionButtons();
             document.getElementById('message-input').focus();
-            appendSystemBanner(`You're now chatting with ${partnerName}. Say hi!`);
+            appendSystemBanner(
+                shared.length
+                    ? `Matched on ${shared.map(t => '#' + t).join(', ')} with ${partnerName}. Say hi!`
+                    : `You're now chatting with ${partnerName}. Say hi!`
+            );
             playChime('match');
 
             const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId);
             state.unsubRoom = onSnapshot(roomRef, (snap) => {
-                if (!snap.exists()) return;
+                if (!snap.exists()) {
+                    if (state.status === 'connected') {
+                        handlePartnerDisconnected();
+                    }
+                    return;
+                }
                 const data = snap.data();
 
                 handlePartnerTypingSnapshot(data);
@@ -1507,6 +1685,17 @@
                     } else if (req.status === 'accepted') {
                         document.getElementById('friend-request-banner').classList.add('hidden');
                         updateChatHeaderActionButtons();
+                        if (!state.friendAcceptedNotified) {
+                            state.friendAcceptedNotified = true;
+                            appendSystemBanner(`You and ${state.partnerName} are now Friends! Voice & Video calls unlocked.`);
+                        }
+                    } else if (req.status === 'declined' && req.from === currentUser.uid) {
+                        const addBtn = document.getElementById('add-friend-btn');
+                        if (addBtn.disabled) {
+                            document.getElementById('add-friend-text').textContent = 'Add Friend';
+                            addBtn.disabled = false;
+                            showToast('Friend request was ignored');
+                        }
                     }
                 }
 
@@ -1546,7 +1735,6 @@
                 validMsgs.forEach(m => {
                     const isMe = currentUser && m.senderId === currentUser.uid;
 
-                    // Automatically mark partner's message as seen when chat tab is visible
                     if (!isMe && !m.seen && !document.hidden) {
                         updateDoc(m.ref, { seen: true, seenAt: Date.now() }).catch(() => {});
                     }
@@ -1600,10 +1788,12 @@
                 return;
             }
 
+            const targetRoomId = state.roomId;
             const reader = new FileReader();
             reader.onload = (e) => {
                 const img = new Image();
                 img.onload = async () => {
+                    if (state.roomId !== targetRoomId) return;
                     const maxDim = 500;
                     let w = img.width;
                     let h = img.height;
@@ -1717,14 +1907,38 @@
             stream.scrollTop = stream.scrollHeight;
         }
 
+        function markCallConnected() {
+            clearTimeout(rtcState.ringTimeout);
+            clearTimeout(rtcState.disconnectTimer);
+            document.getElementById('call-status-text').textContent = 'Connected';
+            if (!rtcState.connected) {
+                rtcState.connected = true;
+                startCallTimer();
+            }
+        }
+
         function attachPeerConnectionMonitors(pc) {
-            pc.onconnectionstatechange = () => {
-                if (!pc) return;
-                if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            const handleState = (connState) => {
+                if (!rtcState.pc || rtcState.pc !== pc) return;
+                if (connState === 'connected' || connState === 'completed') {
+                    markCallConnected();
+                } else if (connState === 'disconnected') {
+                    document.getElementById('call-status-text').textContent = 'Reconnecting...';
+                    clearTimeout(rtcState.disconnectTimer);
+                    rtcState.disconnectTimer = setTimeout(() => {
+                        if (rtcState.pc === pc && (pc.connectionState === 'disconnected' || pc.iceConnectionState === 'disconnected')) {
+                            showToast('Call connection lost');
+                            endCall(true);
+                        }
+                    }, 6000);
+                } else if (connState === 'failed' || connState === 'closed') {
                     showToast('Call connection lost');
                     endCall(true);
                 }
             };
+
+            pc.onconnectionstatechange = () => handleState(pc.connectionState);
+            pc.oniceconnectionstatechange = () => handleState(pc.iceConnectionState);
         }
 
         async function flushPendingCandidates() {
@@ -1735,21 +1949,39 @@
             }
         }
 
+        // Single-field Firestore query (no composite index required!)
         function listenToIncomingCalls() {
             const callsCol = collection(db, 'artifacts', appId, 'public', 'data', 'calls');
-            const q = query(callsCol, where('calleeId', '==', currentUser.uid), where('status', '==', 'ringing'));
+            const q = query(callsCol, where('calleeId', '==', currentUser.uid));
 
             state.unsubIncomingCalls = onSnapshot(q, (snap) => {
+                const now = Date.now();
+                let activeRinging = null;
+
                 snap.forEach(d => {
                     const data = d.data();
-                    if (Date.now() - (data.createdAt || 0) < 45000 && !rtcState.pc) {
-                        rtcState.incomingCallData = { id: d.id, ...data };
-                        document.getElementById('incoming-caller-name').textContent = data.callerName || 'Friend';
-                        document.getElementById('incoming-call-type').textContent = data.callType === 'video' ? 'Incoming Video Call...' : 'Incoming Voice Call...';
-                        document.getElementById('incoming-call-banner').classList.remove('hidden');
-                        playChime('ring');
+                    if (data.status === 'ringing' && (now - (data.createdAt || 0) < 45000)) {
+                        if (!activeRinging || (data.createdAt || 0) > (activeRinging.createdAt || 0)) {
+                            activeRinging = { id: d.id, ...data };
+                        }
                     }
                 });
+
+                if (activeRinging && !rtcState.pc) {
+                    rtcState.incomingCallData = activeRinging;
+                    document.getElementById('incoming-caller-name').textContent = activeRinging.callerName || 'Friend';
+                    document.getElementById('incoming-call-type').textContent = activeRinging.callType === 'video' ? 'Incoming Video Call...' : 'Incoming Voice Call...';
+                    document.getElementById('incoming-call-banner').classList.remove('hidden');
+                    if (rtcState.lastRungCallId !== activeRinging.id) {
+                        rtcState.lastRungCallId = activeRinging.id;
+                        playChime('ring');
+                    }
+                } else if (!activeRinging && rtcState.incomingCallData) {
+                    // Caller cancelled or timed out before answer
+                    document.getElementById('incoming-call-banner').classList.add('hidden');
+                    rtcState.incomingCallData = null;
+                    rtcState.lastRungCallId = null;
+                }
             }, (err) => console.error('Incoming call listener error:', err));
         }
 
@@ -1770,15 +2002,25 @@
             }
             if (rtcState.pc) return;
 
+            const attemptId = ++rtcState.activeAttemptId;
             rtcState.callType = type;
+            rtcState.connected = false;
             pendingCandidates = [];
             openCallModal(state.partnerName, type, 'Calling...');
 
             try {
-                rtcState.localStream = await navigator.mediaDevices.getUserMedia({
+                const stream = await navigator.mediaDevices.getUserMedia({
                     audio: { echoCancellation: true, noiseSuppression: true },
                     video: type === 'video' ? { facingMode: 'user' } : false
                 });
+
+                // User cancelled call while granting permission
+                if (rtcState.activeAttemptId !== attemptId) {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+
+                rtcState.localStream = stream;
                 document.getElementById('local-video').srcObject = rtcState.localStream;
 
                 rtcState.pc = new RTCPeerConnection(ICE_SERVERS);
@@ -1786,6 +2028,7 @@
 
                 rtcState.remoteStream = new MediaStream();
                 const remoteVideoEl = document.getElementById('remote-video');
+                remoteVideoEl.muted = false;
                 remoteVideoEl.srcObject = rtcState.remoteStream;
 
                 rtcState.localStream.getTracks().forEach(track => {
@@ -1823,6 +2066,14 @@
                     createdAt: Date.now()
                 });
 
+                clearTimeout(rtcState.ringTimeout);
+                rtcState.ringTimeout = setTimeout(() => {
+                    if (!rtcState.connected && rtcState.activeAttemptId === attemptId) {
+                        showToast('No answer');
+                        endCall(true);
+                    }
+                }, 45000);
+
                 rtcState.unsubCallDoc = onSnapshot(callDocRef, async (snap) => {
                     const data = snap.data();
                     if (!data || !rtcState.pc) return;
@@ -1834,11 +2085,11 @@
                     }
 
                     if (!rtcState.pc.currentRemoteDescription && data.answer) {
+                        clearTimeout(rtcState.ringTimeout);
+                        document.getElementById('call-status-text').textContent = 'Connecting...';
                         const answerDesc = new RTCSessionDescription(data.answer);
                         await rtcState.pc.setRemoteDescription(answerDesc);
                         await flushPendingCandidates();
-                        document.getElementById('call-status-text').textContent = 'Connected';
-                        startCallTimer();
                     }
                 });
 
@@ -1864,18 +2115,39 @@
         window.acceptIncomingCall = async () => {
             const callData = rtcState.incomingCallData;
             document.getElementById('incoming-call-banner').classList.add('hidden');
-            if (!callData || !useFirebase) return;
+            rtcState.incomingCallData = null;
+            rtcState.lastRungCallId = null;
+            if (!callData || !useFirebase || rtcState.pc) return;
 
+            const attemptId = ++rtcState.activeAttemptId;
             rtcState.callId = callData.id;
             rtcState.callType = callData.callType || 'video';
+            rtcState.connected = false;
             pendingCandidates = [];
             openCallModal(callData.callerName || 'Friend', rtcState.callType, 'Connecting...');
 
             try {
-                rtcState.localStream = await navigator.mediaDevices.getUserMedia({
+                const stream = await navigator.mediaDevices.getUserMedia({
                     audio: { echoCancellation: true, noiseSuppression: true },
                     video: rtcState.callType === 'video' ? { facingMode: 'user' } : false
                 });
+
+                if (rtcState.activeAttemptId !== attemptId) {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+
+                // Verify caller hasn't already ended the call while permission popup was open
+                const callDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callData.id);
+                const latestCallSnap = await getDoc(callDocRef);
+                if (!latestCallSnap.exists() || latestCallSnap.data().status !== 'ringing') {
+                    stream.getTracks().forEach(t => t.stop());
+                    showToast('Call ended');
+                    endCall(false);
+                    return;
+                }
+
+                rtcState.localStream = stream;
                 document.getElementById('local-video').srcObject = rtcState.localStream;
 
                 rtcState.pc = new RTCPeerConnection(ICE_SERVERS);
@@ -1883,6 +2155,7 @@
 
                 rtcState.remoteStream = new MediaStream();
                 const remoteVideoEl = document.getElementById('remote-video');
+                remoteVideoEl.muted = false;
                 remoteVideoEl.srcObject = rtcState.remoteStream;
 
                 rtcState.localStream.getTracks().forEach(track => {
@@ -1896,7 +2169,6 @@
                     remoteVideoEl.play().catch(() => {});
                 };
 
-                const callDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callData.id);
                 const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
                 const answerCandidatesCol = collection(callDocRef, 'answerCandidates');
 
@@ -1916,9 +2188,6 @@
                     status: 'connected',
                     answer: { type: answerDescription.type, sdp: answerDescription.sdp }
                 });
-
-                document.getElementById('call-status-text').textContent = 'Connected';
-                startCallTimer();
 
                 rtcState.unsubCallDoc = onSnapshot(callDocRef, (snap) => {
                     const data = snap.data();
@@ -1949,12 +2218,14 @@
 
         window.declineIncomingCall = async () => {
             document.getElementById('incoming-call-banner').classList.add('hidden');
-            if (rtcState.incomingCallData && useFirebase) {
-                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', rtcState.incomingCallData.id), {
+            const target = rtcState.incomingCallData;
+            rtcState.incomingCallData = null;
+            rtcState.lastRungCallId = null;
+            if (target && useFirebase) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', target.id), {
                     status: 'declined'
                 }).catch(() => {});
             }
-            rtcState.incomingCallData = null;
         };
 
         function openCallModal(partnerName, type, statusText) {
@@ -1965,6 +2236,12 @@
             document.getElementById('call-status-text').textContent = statusText;
             document.getElementById('call-avatar-circle').textContent = partnerName.charAt(0).toUpperCase();
             document.getElementById('call-timer').textContent = '00:00';
+
+            // Reset mic & cam icons cleanly for every new call
+            rtcState.micEnabled = true;
+            rtcState.camEnabled = true;
+            document.getElementById('call-mic-icon').setAttribute('data-lucide', 'mic');
+            document.getElementById('call-cam-icon').setAttribute('data-lucide', 'video');
 
             const isVideo = type === 'video';
             const remoteVideo = document.getElementById('remote-video');
@@ -2007,9 +2284,17 @@
         };
 
         window.endCall = async (notifyRemote = true) => {
+            rtcState.activeAttemptId++;
             clearInterval(rtcState.timerInterval);
-            if (notifyRemote && rtcState.callId && useFirebase) {
-                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', rtcState.callId), {
+            clearTimeout(rtcState.ringTimeout);
+            clearTimeout(rtcState.disconnectTimer);
+
+            const callIdToEnd = rtcState.callId;
+            rtcState.callId = null;
+            rtcState.connected = false;
+
+            if (notifyRemote && callIdToEnd && useFirebase) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', callIdToEnd), {
                     status: 'ended'
                 }).catch(() => {});
             }
@@ -2020,12 +2305,16 @@
                 rtcState.localStream = null;
             }
             if (rtcState.pc) {
+                rtcState.pc.onconnectionstatechange = null;
+                rtcState.pc.oniceconnectionstatechange = null;
                 rtcState.pc.close();
                 rtcState.pc = null;
             }
+
+            document.getElementById('local-video').srcObject = null;
+            document.getElementById('remote-video').srcObject = null;
+
             pendingCandidates = [];
-            rtcState.callId = null;
-            rtcState.incomingCallData = null;
             rtcState.micEnabled = true;
             rtcState.camEnabled = true;
 
@@ -2039,6 +2328,7 @@
                 leaveToLobby();
                 return;
             }
+            clearMyTypingFlag();
             await notifyRoomClosed();
             beginSearch();
         };
@@ -2076,16 +2366,21 @@
 
         async function notifyRoomClosed() {
             if (useFirebase && currentUser) {
+                const roomToClose = state.roomId;
+                const wasFriendChat = state.isFriendChat;
                 deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid)).catch(() => {});
-                if (state.roomId && !state.isFriendChat) {
-                    purgeRoomMessages(state.roomId);
-                    deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', state.roomId)).catch(() => {});
+                if (roomToClose && !wasFriendChat) {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomToClose);
+                    await updateDoc(roomRef, { active: false, lastActivity: Date.now() }).catch(() => {});
+                    await purgeRoomMessages(roomToClose);
+                    deleteDoc(roomRef).catch(() => {});
                 }
             }
         }
 
         function cleanupSession() {
             clearTimeout(typingHideTimer);
+            clearInterval(state.queueHeartbeat);
             document.getElementById('typing-indicator').classList.add('hidden');
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
@@ -2095,19 +2390,27 @@
 
         window.openImageModal = (src) => {
             document.getElementById('modal-preview-img').src = src;
-            document.getElementById('image-modal').classList.remove('hidden');
+            const modal = document.getElementById('image-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         };
 
         window.closeImageModal = () => {
-            document.getElementById('image-modal').classList.add('hidden');
+            const modal = document.getElementById('image-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         };
 
         window.openReportModal = () => {
-            document.getElementById('report-modal').classList.remove('hidden');
+            const modal = document.getElementById('report-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         };
 
         window.closeReportModal = () => {
-            document.getElementById('report-modal').classList.add('hidden');
+            const modal = document.getElementById('report-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         };
 
         window.submitReport = async (reason) => {
