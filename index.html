@@ -954,10 +954,11 @@
 
             try {
                 const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms');
-                const oldRoomsQ = query(roomsCol, where('lastActivity', '<', cutoff24h), limit(5));
-                const oldRoomsSnap = await getDocs(oldRoomsQ);
+                const roomsQ = query(roomsCol, where('users', 'array-contains', currentUser.uid), limit(15));
+                const roomsSnap = await getDocs(roomsQ);
+                const oldRooms = roomsSnap.docs.filter(roomDoc => (roomDoc.data().lastActivity || 0) < cutoff24h);
 
-                for (const roomDoc of oldRoomsSnap.docs) {
+                for (const roomDoc of oldRooms) {
                     const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomDoc.id, 'messages');
                     const msgsSnap = await getDocs(msgsCol);
                     const msgDeletes = [];
@@ -970,30 +971,43 @@
                         await updateDoc(roomDoc.ref, { lastActivity: now }).catch(() => {});
                     }
                 }
+            } catch (e) {
+                console.error('Chat room garbage collection error:', e);
+            }
 
+            try {
                 const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
                 const oldQueueQ = query(queueCol, where('createdAt', '<', now - 120000), limit(5));
                 const oldQueueSnap = await getDocs(oldQueueQ);
                 oldQueueSnap.forEach(qDoc => deleteDoc(qDoc.ref).catch(() => {}));
+            } catch (e) {
+                console.error('Match queue garbage collection error:', e);
+            }
 
+            try {
                 const callsCol = collection(db, 'artifacts', appId, 'public', 'data', 'calls');
-                const oldCallsQ = query(callsCol, where('createdAt', '<', now - 3600000), limit(5));
-                const oldCallsSnap = await getDocs(oldCallsQ);
-                for (const callDoc of oldCallsSnap.docs) {
+                const callsQ = query(callsCol, where('callerId', '==', currentUser.uid), limit(15));
+                const callsSnap = await getDocs(callsQ);
+                const oldCalls = callsSnap.docs.filter(callDoc => (callDoc.data().createdAt || 0) < now - 3600000);
+                for (const callDoc of oldCalls) {
                     await deleteCallCandidates(callDoc.id);
                     await deleteDoc(callDoc.ref).catch(() => {});
                 }
             } catch (e) {
-                console.error('Garbage collection error:', e);
+                console.error('Call garbage collection error:', e);
             }
         }
 
         async function deleteCallCandidates(callId) {
             if (!useFirebase || !callId) return;
-            const callRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
-            for (const candidateCollection of ['offerCandidates', 'answerCandidates']) {
-                const candidates = await getDocs(collection(callRef, candidateCollection));
-                await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref)));
+            try {
+                const callRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
+                for (const candidateCollection of ['offerCandidates', 'answerCandidates']) {
+                    const candidates = await getDocs(collection(callRef, candidateCollection));
+                    await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref).catch(() => {})));
+                }
+            } catch (err) {
+                console.error('Call candidate cleanup error:', err);
             }
         }
 
@@ -1135,10 +1149,12 @@
                 updateChatHeaderActionButtons();
 
                 // If partner unfriended us while in a direct friend chat, close cleanly
-                if (state.isFriendChat && state.partnerUid && !map[state.partnerUid]) {
-                    showToast(`${state.partnerName} is no longer in your friends list`);
-                    if (rtcState.callId) await endCall(true);
-                    leaveToLobby();
+                if (state.partnerUid && !map[state.partnerUid]) {
+                    if (rtcState.callId || rtcState.pc) await endCall(true);
+                    if (state.isFriendChat) {
+                        showToast(`${state.partnerName} is no longer in your friends list`);
+                        leaveToLobby();
+                    }
                 }
             }, (err) => console.error('Friends listener error:', err));
         }
@@ -2163,6 +2179,11 @@
                 }, 45000);
 
                 rtcState.unsubCallDoc = onSnapshot(callDocRef, async (snap) => {
+                    if (!snap.exists()) {
+                        showToast('Call ended');
+                        endCall(false);
+                        return;
+                    }
                     const data = snap.data();
                     if (!data || !rtcState.pc) return;
 
@@ -2276,6 +2297,11 @@
                 });
 
                 rtcState.unsubCallDoc = onSnapshot(callDocRef, (snap) => {
+                    if (!snap.exists()) {
+                        showToast('Call ended');
+                        endCall(false);
+                        return;
+                    }
                     const data = snap.data();
                     if (data && data.status === 'ended') {
                         showToast('Call ended');
@@ -2427,6 +2453,7 @@
         };
 
         window.handleNextAction = async () => {
+            if (rtcState.callId || rtcState.pc) await endCall(true);
             if (state.status === 'searching') {
                 leaveToLobby();
                 return;
@@ -2437,6 +2464,7 @@
         };
 
         window.leaveToLobby = async () => {
+            if (rtcState.callId || rtcState.pc) await endCall(true);
             clearMyTypingFlag();
             await notifyRoomClosed();
             cleanupSession();
