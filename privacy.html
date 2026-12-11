@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Read how StrangerMeet handles browser data, chat messages, WebRTC calls, and privacy choices.">
+    <link rel="canonical" href="https://strangermeet.in/privacy.html">
+    <title>Privacy Policy | StrangerMeet</title>
+    <script>
+        if (localStorage.getItem('sm_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans antialiased">
+    <header class="sticky top-0 z-40 h-14 px-3 sm:px-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+        <a href="/" aria-label="StrangerMeet home" class="flex items-center gap-2">
+            <img src="/favicon.svg?v=5" alt="StrangerMeet Logo" class="w-8 h-8 rounded-lg object-cover shadow-sm flex-shrink-0">
+            <span class="font-bold text-base sm:text-lg tracking-tight text-gray-900 dark:text-white">StrangerMeet</span>
+            <span class="hidden lg:inline text-xs text-gray-500 dark:text-gray-400">• Anonymous 1-on-1 Chat</span>
+        </a>
+        <div class="flex items-center gap-2">
+            <a href="/" class="hidden sm:inline px-2 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600">Home</a>
+            <button id="theme-toggle" type="button" title="Dark/Light Mode" aria-label="Switch to dark mode" class="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+                <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+                <svg class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <div class="mb-6">
+            <p class="text-sm font-semibold text-blue-600 dark:text-blue-400">Your data and choices</p>
+            <h1 class="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">Privacy Policy</h1>
+            <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">Last updated: December 11, 2026</p>
+        </div>
+
+        <article class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 sm:p-8 space-y-7 leading-relaxed text-gray-700 dark:text-gray-300">
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">1. About this policy</h2>
+                <p class="mt-2">This policy explains data handling on StrangerMeet (strangermeet.in), a free chat service for adults aged 18 and over. The service uses Firebase for authentication and app data. Firebase and other providers process information under their own terms and privacy policies.</p>
+            </section>
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">2. Information used by the service</h2>
+                <ul class="mt-2 list-disc pl-5 space-y-2">
+                    <li>You can join without supplying an email address or phone number. Firebase Anonymous Authentication creates an app identifier for your session.</li>
+                    <li>The app stores your chosen alias, theme preference, and cookie-banner choice in browser storage. Matching, presence, and friend features also use information such as interests, alias, online status, and friend connections in Firebase.</li>
+                    <li>If you use chat, the text and optional photos you send are written to Firebase Firestore to deliver and display messages. They are stored on Firebase servers while the chat data exists; text and photos are not sent peer-to-peer.</li>
+                    <li>Voice/video calls use WebRTC. Firebase is used for call setup and signaling. Media may travel directly between participants or through a TURN relay depending on network conditions. The app does not provide a call-recording feature.</li>
+                </ul>
+            </section>
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">3. Message retention</h2>
+                <p class="mt-2">The app attempts to remove messages older than 24 hours and limits the displayed room history to 50 messages. Cleanup is performed by the app when it runs and can be delayed or fail; this is not a guarantee of deletion at an exact time. Friend and session records may have different lifetimes. Do not use StrangerMeet to store information or share anything you need to remain private.</p>
+            </section>
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">4. Cookies and third parties</h2>
+                <p class="mt-2">StrangerMeet uses browser storage for preferences and session-related features. The site's cookie notice references Google AdSense; when third-party advertising is served, advertising providers may use cookies or similar technologies under their own policies. You can manage browser storage and review <a href="https://adssettings.google.com" target="_blank" rel="noopener" class="text-blue-600 dark:text-blue-400 underline">Google Ads Settings</a>.</p>
+            </section>
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">5. Your choices and requests</h2>
+                <p class="mt-2">You can clear site data from your browser settings, stop using the service, and revoke camera or microphone permissions in your browser. To ask a question or request help with data associated with your use, contact <a href="mailto:gaurav14101997@gmail.com" class="text-blue-600 dark:text-blue-400 underline">gaurav14101997@gmail.com</a>. Include only the information needed to identify your request.</p>
+            </section>
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">6. Children</h2>
+                <p class="mt-2">StrangerMeet is for adults aged 18 and over and is not intended for anyone under 18.</p>
+            </section>
+            <p class="border-t border-gray-200 dark:border-gray-800 pt-4 text-sm text-gray-500 dark:text-gray-400">For questions about this policy, visit <a href="contact.html" class="text-blue-600 dark:text-blue-400 underline">Contact</a>.</p>
+        </article>
+    </main>
+
+    <footer class="max-w-3xl mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-gray-500 dark:text-gray-400">
+        <a href="/" class="hover:text-blue-600 underline">Back to StrangerMeet</a>
+        <p class="mt-2">© 2026 StrangerMeet · 18+ Community</p>
+    </footer>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        function updateThemeLabel() {
+            themeToggle.setAttribute('aria-label', document.documentElement.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode');
+        }
+        updateThemeLabel();
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('sm_theme', isDark ? 'dark' : 'light');
+            updateThemeLabel();
+        });
+    </script>
+</body>
+</html>

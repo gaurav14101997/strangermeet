@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Contact the StrangerMeet team with questions, feedback, or safety reports.">
+    <link rel="canonical" href="https://strangermeet.in/contact.html">
+    <title>Contact StrangerMeet</title>
+    <script>
+        if (localStorage.getItem('sm_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans antialiased">
+    <header class="sticky top-0 z-40 h-14 px-3 sm:px-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+        <a href="/" aria-label="StrangerMeet home" class="flex items-center gap-2">
+            <img src="/favicon.svg?v=5" alt="StrangerMeet Logo" class="w-8 h-8 rounded-lg object-cover shadow-sm flex-shrink-0">
+            <span class="font-bold text-base sm:text-lg tracking-tight text-gray-900 dark:text-white">StrangerMeet</span>
+            <span class="hidden lg:inline text-xs text-gray-500 dark:text-gray-400">• Anonymous 1-on-1 Chat</span>
+        </a>
+        <div class="flex items-center gap-2">
+            <a href="/" class="hidden sm:inline px-2 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600">Home</a>
+            <button id="theme-toggle" type="button" title="Dark/Light Mode" aria-label="Switch to dark mode" class="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+                <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+                <svg class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <div class="mb-6">
+            <p class="text-sm font-semibold text-blue-600 dark:text-blue-400">We're here to help</p>
+            <h1 class="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">Contact Us</h1>
+            <p class="mt-3 text-gray-600 dark:text-gray-400">Questions, feedback, or a safety concern? Get in touch.</p>
+        </div>
+
+        <article class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6 leading-relaxed text-gray-700 dark:text-gray-300">
+            <section>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">Email</h2>
+                <p class="mt-2">For support, feedback, partnerships, or privacy questions, email:</p>
+                <a href="mailto:gaurav14101997@gmail.com" class="mt-3 inline-flex font-semibold text-blue-600 dark:text-blue-400 underline break-all">gaurav14101997@gmail.com</a>
+            </section>
+            <section class="border-t border-gray-200 dark:border-gray-800 pt-5">
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">Report a safety issue</h2>
+                <p class="mt-2">If you are in a chat, use the report control in the chat window or leave with <strong>Next</strong>. You can also email us with a brief description and approximate time. Avoid sending passwords or unnecessary personal information.</p>
+            </section>
+            <p class="border-t border-gray-200 dark:border-gray-800 pt-5 text-sm text-gray-500 dark:text-gray-400">StrangerMeet is an online service for adults aged 18 and over. It is not an emergency-response service.</p>
+        </article>
+    </main>
+
+    <footer class="max-w-3xl mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-gray-500 dark:text-gray-400">
+        <a href="/" class="hover:text-blue-600 underline">Back to StrangerMeet</a>
+        <p class="mt-2">© 2026 StrangerMeet · 18+ Community</p>
+    </footer>
+
+    <script>
+        const themeToggle = document.getElementById('theme-toggle');
+        function updateThemeLabel() {
+            themeToggle.setAttribute('aria-label', document.documentElement.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode');
+        }
+        updateThemeLabel();
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('sm_theme', isDark ? 'dark' : 'light');
+            updateThemeLabel();
+        });
+    </script>
+</body>
+</html>
