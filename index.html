@@ -6,11 +6,11 @@
     <title>StrangerMeet — Free Anonymous 1-on-1 Chat, Friends & Voice/Video Calls</title>
 
     <!-- Hosted Favicon for Browser Tabs & Google Search Results -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
-    <link rel="icon" href="/favicon.ico?v=4" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=4">
-    <link rel="shortcut icon" href="/favicon.ico?v=4">
-    <link rel="apple-touch-icon" href="/favicon.png?v=4">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5">
+    <link rel="icon" href="/favicon.ico?v=5" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=5">
+    <link rel="shortcut icon" href="/favicon.ico?v=5">
+    <link rel="apple-touch-icon" href="/favicon.png?v=5">
 
     <script>
         if (localStorage.getItem('sm_theme') === 'dark') {
@@ -30,7 +30,7 @@
     <meta property="og:title" content="StrangerMeet — Talk to Strangers & Make Friends">
     <meta property="og:description" content="Instant 1-on-1 random chat with interest matching, photo sharing, friend lists, and free voice/video calls.">
     <meta property="og:url" content="https://strangermeet.in/">
-    <meta property="og:image" content="https://strangermeet.in/favicon.png?v=4">
+    <meta property="og:image" content="https://strangermeet.in/favicon.png?v=5">
 
     <!-- Structured Data (Schema.org) for Google Search -->
     <script type="application/ld+json">
@@ -100,19 +100,20 @@
     <!-- TOP NAVIGATION BAR -->
     <header class="sticky top-0 z-40 h-14 px-3 sm:px-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
         <div class="flex items-center gap-2 cursor-pointer" onclick="leaveToLobby()">
-            <img src="/favicon.svg?v=4" alt="StrangerMeet Logo" class="w-8 h-8 rounded-lg object-cover shadow-sm flex-shrink-0"
-                 onerror="if (!this.dataset.fallbackAttempted) { this.dataset.fallbackAttempted='true'; this.src='/favicon.png?v=4'; } else { this.style.display='none'; this.nextElementSibling.style.display='flex'; }">
+            <img src="/favicon.svg?v=5" alt="StrangerMeet Logo" class="w-8 h-8 rounded-lg object-cover shadow-sm flex-shrink-0"
+                 onerror="if (!this.dataset.fallbackAttempted) { this.dataset.fallbackAttempted='true'; this.src='/favicon.png?v=5'; } else { this.style.display='none'; this.nextElementSibling.style.display='flex'; }">
             <div style="display:none;" class="w-8 h-8 shadow-sm flex-shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" class="w-full h-full" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none" class="w-full h-full" aria-hidden="true">
                     <defs>
-                        <linearGradient id="header-logo-background" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="#3B82F6" />
-                            <stop offset="100%" stop-color="#2563EB" />
+                        <linearGradient id="sm-grad" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#3B82F6"/>
+                            <stop offset="100%" stop-color="#2563EB"/>
                         </linearGradient>
                     </defs>
-                    <rect width="192" height="192" rx="42" fill="url(#header-logo-background)" />
-                    <path d="M96 48c25.4 0 46 20.6 46 46s-20.6 46-46 46c-8.3 0-16.1-2.2-23-6.1l-18 7.7c-3.3 1.4-6.7-1.9-5.3-5.2l7.8-18C52.5 111.2 50 102.6 50 94c0-25.4 20.6-46 46-46Z" fill="#FFFFFF" />
-                    <path d="M113 70c-4.5-4-10.5-6-17-6-13 0-21 8-21 19 0 10 6 15 20 18 9 2.5 13 5 13 10s-4 8-11 8c-8 0-14-3-19-8l-8 9c7 7 16 10 27 10 14 0 22-8 22-19 0-10-7-16-21-20-9-2-13-4-13-8s4-7 11-7c6 0 11 2 15 6l8-9Z" fill="#2563EB" />
+                    <rect x="8" y="8" width="176" height="176" rx="44" fill="url(#sm-grad)"/>
+                    <circle cx="98" cy="92" r="64" fill="#FFFFFF"/>
+                    <path d="M46 122 L34 150 Q31 156 38 154 L68 144 Z" fill="#FFFFFF"/>
+                    <path d="M116 72 C116 61 80 61 80 76 C80 91 116 93 116 108 C116 123 80 123 80 112" stroke="#2563EB" stroke-width="13.5" stroke-linecap="round" fill="none"/>
                 </svg>
             </div>
             <span class="font-bold text-base sm:text-lg tracking-tight text-gray-900 dark:text-white">StrangerMeet</span>
