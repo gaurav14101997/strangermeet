@@ -92,6 +92,40 @@
         .typing-dot {
             animation: typingBounce 1.4s infinite ease-in-out both;
         }
+        #typing-indicator {
+            display: none;
+            position: relative;
+            z-index: 50;
+            width: 100%;
+            min-height: 2.5rem;
+            margin-bottom: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            align-items: center;
+            gap: 0.5rem;
+            color: #1e3a8a;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 0.5rem;
+        }
+        .dark #typing-indicator {
+            color: #dbeafe;
+            background: #172554;
+            border-color: #1d4ed8;
+        }
+        #typing-indicator > span:last-child {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        #typing-indicator .typing-dot {
+            width: 0.375rem;
+            height: 0.375rem;
+            border-radius: 9999px;
+            background: #2563eb;
+        }
+        .dark #typing-indicator .typing-dot {
+            background: #60a5fa;
+        }
         .typing-dot:nth-child(1) { animation-delay: -0.32s; }
         .typing-dot:nth-child(2) { animation-delay: -0.16s; }
         @keyframes typingBounce {
@@ -345,16 +379,6 @@
 
                 <input type="file" id="photo-input" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)">
 
-                <!-- Typing Indicator -->
-                <div id="typing-indicator" style="display:none;" aria-hidden="true" aria-live="polite" aria-atomic="true" class="w-full min-h-[2.5rem] mb-2 px-3 py-2 text-sm font-semibold text-blue-900 dark:text-blue-100 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-2">
-                    <span id="typing-name">Stranger</span> is typing
-                    <span class="inline-flex gap-1 items-center" aria-hidden="true">
-                        <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
-                        <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
-                        <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
-                    </span>
-                </div>
-
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <button id="next-btn" onclick="handleNextAction()" class="px-3 sm:px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-950/50 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 font-semibold text-xs sm:text-sm border border-red-200 dark:border-red-900 transition-colors flex-shrink-0">
                         Stop / Next
@@ -365,13 +389,23 @@
                         <i data-lucide="image-plus" class="w-5 h-5"></i>
                     </button>
 
-                    <form onsubmit="handleSendMessage(event)" class="flex-1 flex items-center gap-1.5 sm:gap-2 min-w-0">
-                        <input type="text" id="message-input" maxlength="1000" disabled autocomplete="off" placeholder="Type a message..."
-                               class="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 text-base sm:text-sm bg-gray-100 dark:bg-gray-800 border border-transparent focus:border-blue-600 focus:bg-white dark:focus:bg-gray-900 rounded-xl focus:outline-none disabled:opacity-50">
-                        <button type="submit" id="send-btn" disabled class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors flex-shrink-0">
-                            Send
-                        </button>
-                    </form>
+                    <div class="flex-1 min-w-0">
+                        <div id="typing-indicator" style="display:none; position:relative; z-index:50;" aria-hidden="true" aria-live="polite" aria-atomic="true" class="relative z-50 w-full min-h-[2.5rem] mb-2 px-3 py-2 text-sm font-semibold text-blue-900 dark:text-blue-100 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-2">
+                            <span id="typing-name">Stranger</span> is typing
+                            <span class="inline-flex gap-1 items-center" aria-hidden="true">
+                                <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                                <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                                <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+                            </span>
+                        </div>
+                        <form onsubmit="handleSendMessage(event)" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                            <input type="text" id="message-input" maxlength="1000" disabled autocomplete="off" placeholder="Type a message..."
+                                   class="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 text-base sm:text-sm bg-gray-100 dark:bg-gray-800 border border-transparent focus:border-blue-600 focus:bg-white dark:focus:bg-gray-900 rounded-xl focus:outline-none disabled:opacity-50">
+                            <button type="submit" id="send-btn" disabled class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors flex-shrink-0">
+                                Send
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </section>
@@ -747,12 +781,13 @@
         };
 
         let pendingCandidates = [];
-        let lastTypingSent = 0;
         let typingClearTimer = null;
-        let typingInputCheckTimer = null;
+        let typingRefreshTimer = null;
         let lastMessageSentAt = 0;
-        let typingHideTimer = null;
-        const partnerTypingSources = { firebase: 0, dataChannel: 0 };
+        let myTypingActive = false;
+        const TYPING_STATUS_TTL_MS = 3500;
+        const partnerTypingSources = { firebase: false, dataChannel: false };
+        const partnerTypingTimers = { firebase: null, dataChannel: null };
 
         lucide.createIcons();
         if (state.alias && state.alias !== 'Stranger') {
@@ -812,52 +847,37 @@
             }
         });
 
-        // Live Typing Emitter
+        // Live typing status
         const messageInputEl = document.getElementById('message-input');
-        let lastMessageInputValue = messageInputEl.value;
 
         function handleMessageTyping() {
-            const value = messageInputEl.value;
-            if (value === lastMessageInputValue) return;
-            lastMessageInputValue = value;
-
             if (!currentUser || !state.roomId) return;
             if (state.status !== 'connected' && state.status !== 'friend_chat') return;
 
-            if (!value.trim()) {
+            clearTimeout(typingClearTimer);
+            typingClearTimer = null;
+            if (messageInputEl.value.trim().length === 0) {
                 clearMyTypingFlag();
                 return;
             }
 
-            const now = Date.now();
-            if (now - lastTypingSent >= 1000) {
-                lastTypingSent = now;
-                sendTypingStatus(now);
+            if (!myTypingActive) sendTypingStatus(true);
+            if (!typingRefreshTimer) {
+                typingRefreshTimer = setInterval(() => sendTypingStatus(true), 1000);
             }
-
-            clearTimeout(typingClearTimer);
             typingClearTimer = setTimeout(clearMyTypingFlag, 2000);
         }
-        function scheduleMessageTypingCheck() {
-            clearTimeout(typingInputCheckTimer);
-            typingInputCheckTimer = setTimeout(() => {
-                typingInputCheckTimer = null;
-                handleMessageTyping();
-            }, 0);
-        }
-        ['input', 'compositionupdate', 'beforeinput'].forEach(eventName => {
-            messageInputEl.addEventListener(eventName, scheduleMessageTypingCheck);
-        });
+        messageInputEl.addEventListener('input', handleMessageTyping);
 
-        function sendTypingStatus(timestamp) {
+        function sendTypingStatus(isTyping) {
+            const active = isTyping === true;
+            myTypingActive = active;
             if (!currentUser || !state.roomId) return;
-            const typingTimestamp = timestamp > 0 ? timestamp : 0;
             const payload = JSON.stringify({
                 type: 'typing',
                 roomId: state.roomId,
                 senderUid: currentUser.uid,
-                active: typingTimestamp > 0,
-                timestamp: typingTimestamp
+                active
             });
             const channel = rtcState.dataChannel;
             if (channel && channel.readyState === 'open'
@@ -870,20 +890,20 @@
                 }
             }
             if (useFirebase) {
+                const updatedAt = active ? Date.now() : 0;
                 updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', state.roomId), {
-                    [`typing.${currentUser.uid}`]: typingTimestamp
-                }).catch(() => {});
+                    [`typing.${currentUser.uid}`]: active,
+                    [`typingAt.${currentUser.uid}`]: updatedAt
+                }).catch(error => console.warn('Typing Firebase update failed:', error));
             }
         }
 
         function clearMyTypingFlag() {
             clearTimeout(typingClearTimer);
-            clearTimeout(typingInputCheckTimer);
+            clearInterval(typingRefreshTimer);
             typingClearTimer = null;
-            typingInputCheckTimer = null;
-            lastTypingSent = 0;
-            lastMessageInputValue = messageInputEl.value;
-            sendTypingStatus(0);
+            typingRefreshTimer = null;
+            if (myTypingActive) sendTypingStatus(false);
         }
 
         function setTypingIndicatorVisible(visible) {
@@ -893,42 +913,37 @@
         }
 
         function refreshPartnerTypingIndicator() {
-            clearTimeout(typingHideTimer);
-            const now = Date.now();
-            let latestTimestamp = 0;
-            Object.keys(partnerTypingSources).forEach(source => {
-                const timestamp = partnerTypingSources[source];
-                if (timestamp > 0 && now - timestamp < 3200) {
-                    latestTimestamp = Math.max(latestTimestamp, timestamp);
-                } else {
-                    partnerTypingSources[source] = 0;
-                }
-            });
-
-            if (latestTimestamp > 0) {
+            if (partnerTypingSources.firebase || partnerTypingSources.dataChannel) {
                 document.getElementById('typing-name').textContent = state.partnerName || 'Stranger';
                 setTypingIndicatorVisible(true);
-                typingHideTimer = setTimeout(
-                    refreshPartnerTypingIndicator,
-                    Math.max(200, 3200 - (now - latestTimestamp))
-                );
             } else {
                 setTypingIndicatorVisible(false);
             }
         }
 
-        function updatePartnerTypingSource(source, timestamp) {
-            const numericTimestamp = Number(timestamp);
-            partnerTypingSources[source] = Number.isFinite(numericTimestamp) && numericTimestamp > 0
-                ? numericTimestamp
-                : 0;
+        function setPartnerTypingSource(source, isTyping) {
+            clearTimeout(partnerTypingTimers[source]);
+            partnerTypingTimers[source] = null;
+            partnerTypingSources[source] = isTyping === true;
+            if (partnerTypingSources[source]) {
+                partnerTypingTimers[source] = setTimeout(() => {
+                    partnerTypingSources[source] = false;
+                    partnerTypingTimers[source] = null;
+                    refreshPartnerTypingIndicator();
+                }, TYPING_STATUS_TTL_MS);
+            }
             refreshPartnerTypingIndicator();
         }
 
         function handlePartnerTypingSnapshot(data) {
             const typing = data && data.typing;
-            const partnerTimestamp = state.partnerUid && typing ? typing[state.partnerUid] : 0;
-            updatePartnerTypingSource('firebase', partnerTimestamp);
+            const typingAt = data && data.typingAt;
+            const updatedAt = Number(state.partnerUid && typingAt ? typingAt[state.partnerUid] : 0);
+            const isFresh = Number.isFinite(updatedAt)
+                && Date.now() - updatedAt < TYPING_STATUS_TTL_MS;
+            const partnerIsTyping = Boolean(state.partnerUid && typing
+                && typing[state.partnerUid] === true && isFresh);
+            setPartnerTypingSource('firebase', partnerIsTyping);
         }
 
         function handleTypingDataChannelMessage(data) {
@@ -941,16 +956,18 @@
             }
             if (!message || message.type !== 'typing'
                 || message.roomId !== state.roomId
-                || message.senderUid !== state.partnerUid) return;
+                || message.senderUid !== state.partnerUid
+                || typeof message.active !== 'boolean') return;
 
-            updatePartnerTypingSource('dataChannel', message.active === true ? message.timestamp : 0);
+            setPartnerTypingSource('dataChannel', message.active);
         }
 
         function resetPartnerTypingSources() {
-            clearTimeout(typingHideTimer);
-            typingHideTimer = null;
-            partnerTypingSources.firebase = 0;
-            partnerTypingSources.dataChannel = 0;
+            Object.keys(partnerTypingSources).forEach(source => {
+                clearTimeout(partnerTypingTimers[source]);
+                partnerTypingTimers[source] = null;
+                partnerTypingSources[source] = false;
+            });
             setTypingIndicatorVisible(false);
         }
 
@@ -959,13 +976,16 @@
             rtcState.dataChannel = channel;
             rtcState.dataChannelRoomId = state.roomId;
             rtcState.dataChannelPartnerUid = state.partnerUid;
+            channel.onopen = () => {
+                if (rtcState.dataChannel === channel && myTypingActive) sendTypingStatus(true);
+            };
             channel.onmessage = event => handleTypingDataChannelMessage(event.data);
             channel.onclose = () => {
                 if (rtcState.dataChannel !== channel) return;
                 rtcState.dataChannel = null;
                 rtcState.dataChannelRoomId = null;
                 rtcState.dataChannelPartnerUid = null;
-                updatePartnerTypingSource('dataChannel', 0);
+                setPartnerTypingSource('dataChannel', false);
             };
         }
 
@@ -2581,13 +2601,14 @@
                 rtcState.localStream = null;
             }
             if (rtcState.dataChannel) {
+                rtcState.dataChannel.onopen = null;
                 rtcState.dataChannel.onmessage = null;
                 rtcState.dataChannel.onclose = null;
                 if (rtcState.dataChannel.readyState !== 'closed') rtcState.dataChannel.close();
                 rtcState.dataChannel = null;
                 rtcState.dataChannelRoomId = null;
                 rtcState.dataChannelPartnerUid = null;
-                updatePartnerTypingSource('dataChannel', 0);
+                setPartnerTypingSource('dataChannel', false);
             }
             if (rtcState.pc) {
                 rtcState.pc.ondatachannel = null;
@@ -2638,6 +2659,7 @@
         };
 
         function handlePartnerDisconnected() {
+            clearMyTypingFlag();
             state.status = 'disconnected';
             resetPartnerTypingSources();
             document.getElementById('message-input').disabled = true;
@@ -2670,10 +2692,8 @@
         }
 
         function cleanupSession() {
+            clearMyTypingFlag();
             resetPartnerTypingSources();
-            clearTimeout(typingClearTimer);
-            typingClearTimer = null;
-            lastTypingSent = 0;
             clearInterval(state.queueHeartbeat);
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
