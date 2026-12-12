@@ -725,7 +725,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, addDoc, getDocs, query, where, limit, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-        import { getDatabase, ref, set, get, remove, onDisconnect, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
         const defaultFirebaseConfig = {
             apiKey: "AIzaSyBN2zAmTvQDdmzO1QAxmM72nI-KoUWlN4U",
@@ -750,7 +749,6 @@
         } catch (e) {}
 
         let db = null;
-        let realtimeDb = null;
         let auth = null;
         let currentUser = null;
         let useFirebase = false;
@@ -786,25 +784,10 @@
             unsubFriends: null,
             unsubIncomingCalls: null,
             unsubPartnerPresence: null,
-            unsubRoomPresence: null,
             presenceHeartbeat: null,
             queueHeartbeat: null,
             interestFallbackTimer: null
         };
-
-        async function registerDisconnectCleanup(path, value) {
-            if (!realtimeDb) throw new Error('Realtime Database is not initialized');
-            const nodeRef = ref(realtimeDb, path);
-            await onDisconnect(nodeRef).remove();
-            await set(nodeRef, { ...value, updatedAt: Date.now() });
-        }
-
-        async function removePresenceNode(path) {
-            if (!realtimeDb || !path) return;
-            const nodeRef = ref(realtimeDb, path);
-            await onDisconnect(nodeRef).cancel();
-            await remove(nodeRef);
-        }
 
         const rtcState = {
             pc: null,
@@ -1358,9 +1341,6 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-                const databaseUrl = firebaseConfig.databaseURL
-                    || `https://${firebaseConfig.projectId}-default-rtdb.firebaseio.com`;
-                realtimeDb = getDatabase(app, databaseUrl);
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
                 } else {
@@ -1709,16 +1689,6 @@
             cleanupSession();
 
             const fRoomId = getFriendRoomId(currentUser.uid, friendUid);
-            try {
-                await registerDisconnectCleanup(`presence/chat_rooms/${fRoomId}/${currentUser.uid}`, {
-                    uid: currentUser.uid,
-                    roomId: fRoomId
-                });
-            } catch (error) {
-                console.error('Friend chat presence registration failed:', error);
-                showToast('Could not establish chat presence. Please try again.');
-                return;
-            }
             state.status = 'friend_chat';
             state.isFriendChat = true;
             state.roomId = fRoomId;
@@ -1850,21 +1820,15 @@
             const now = Date.now();
             const candidates = [];
 
-            const queueSnap = await Promise.all(snap.docs.map(async (d) => {
+            snap.forEach(d => {
                 const data = d.data();
                 if (d.id === uid || state.blockedUserIds.has(d.id)
-                    || now - (data.createdAt || 0) >= QUEUE_FRESH_MS) return null;
+                    || !(now - (data.createdAt || 0) < QUEUE_FRESH_MS)) return;
                 const theirTags = Array.isArray(data.interests) ? data.interests : [];
                 const overlap = state.interests.filter(tag => theirTags.includes(tag)).length;
-                if (onlySharedMatches && state.interests.length && overlap === 0 && data.matchAny !== true) return null;
-                const presenceSnap = await get(ref(realtimeDb, `presence/match_queue/${d.id}`));
-                if (!presenceSnap.exists()) {
-                    if (data.status === 'waiting') deleteDoc(d.ref).catch(error => console.warn('Stale queue cleanup failed:', error));
-                    return null;
-                }
-                return { id: d.id, overlap, ...data };
-            }));
-            candidates.push(...queueSnap.filter(Boolean));
+                if (onlySharedMatches && state.interests.length && overlap === 0 && data.matchAny !== true) return;
+                candidates.push({ id: d.id, overlap, ...data });
+            });
             candidates.sort((a, b) => b.overlap - a.overlap || (a.createdAt || 0) - (b.createdAt || 0));
 
             for (const candidate of candidates) {
@@ -1912,11 +1876,6 @@
                 }
                 if (!claimed) continue;
 
-                try {
-                    await removePresenceNode(`presence/match_queue/${uid}`);
-                } catch (error) {
-                    console.error('Matched queue presence cleanup failed:', error);
-                }
                 const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
                 await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
                 await enterConnectedRoom(claimed.roomId, claimed.partnerUid, claimed.partnerName, claimed.partnerInterests);
@@ -1929,15 +1888,10 @@
             if (!currentUser) return;
             const uid = currentUser.uid;
             const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
-            const queuePresencePath = `presence/match_queue/${uid}`;
 
             try {
-                await registerDisconnectCleanup(queuePresencePath, { uid, status: 'waiting' });
                 if (await findAndClaimQueueCandidate(state.interests.length > 0, searchToken)) return;
-                if (state.status !== 'searching' || state.searchToken !== searchToken) {
-                    await removePresenceNode(queuePresencePath);
-                    return;
-                }
+                if (state.status !== 'searching' || state.searchToken !== searchToken) return;
 
                 await setDoc(myQueueRef, {
                     alias: state.alias,
@@ -1966,14 +1920,6 @@
                         matchHandled = true;
                         clearInterval(state.queueHeartbeat);
                         clearTimeout(state.interestFallbackTimer);
-                        try {
-                            await removePresenceNode(queuePresencePath);
-                        } catch (error) {
-                            console.error('Matched queue presence cleanup failed:', error);
-                            showToast('Could not update matchmaking presence. Please retry.');
-                            await leaveToLobby();
-                            return;
-                        }
                         const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
                         if (!rSnap.exists() || rSnap.data().active === false) {
                             if (state.status === 'searching' && state.searchToken === searchToken) {
@@ -1998,12 +1944,6 @@
                             'No exact interest match online right now — connecting you with any available stranger...';
                         try {
                             await updateDoc(myQueueRef, { matchAny: true });
-                            await set(ref(realtimeDb, queuePresencePath), {
-                                uid,
-                                status: 'waiting',
-                                matchAny: true,
-                                updatedAt: Date.now()
-                            });
                             await findAndClaimQueueCandidate(false, searchToken);
                         } catch (error) {
                             console.error('Interest fallback matchmaking error:', error);
@@ -2021,25 +1961,12 @@
         async function enterConnectedRoom(roomId, partnerUid, partnerName, partnerInterests = []) {
             if (state.status !== 'searching') return;
             if (state.blockedUserIds.has(partnerUid)) {
-                await removePresenceNode(`presence/match_queue/${currentUser.uid}`);
                 await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
                     .catch(error => console.warn('Blocked queue cleanup failed:', error));
                 await beginSearch();
                 return;
             }
             clearTimeout(state.interestFallbackTimer);
-            try {
-                await removePresenceNode(`presence/match_queue/${currentUser.uid}`);
-                await registerDisconnectCleanup(`presence/chat_rooms/${roomId}/${currentUser.uid}`, {
-                    uid: currentUser.uid,
-                    roomId
-                });
-            } catch (error) {
-                console.error('Chat room presence registration failed:', error);
-                showToast('Could not establish chat presence. Please try again.');
-                await leaveToLobby();
-                return;
-            }
             clearInterval(state.queueHeartbeat);
             if (state.unsubRoom) {
                 state.unsubRoom();
@@ -2052,15 +1979,6 @@
             state.partnerName = partnerName;
             state.friendAcceptedNotified = false;
             resetPartnerTypingSources();
-            const partnerPresenceRef = ref(realtimeDb, `presence/chat_rooms/${roomId}/${partnerUid}`);
-            let partnerWasPresent = false;
-            state.unsubRoomPresence = onValue(partnerPresenceRef, (presenceSnap) => {
-                if (presenceSnap.exists()) {
-                    partnerWasPresent = true;
-                } else if (partnerWasPresent && state.status === 'connected' && state.roomId === roomId) {
-                    handlePartnerDisconnected();
-                }
-            }, error => console.error('Chat room presence listener error:', error));
 
             const shared = state.interests.filter(t => partnerInterests.includes(t));
             document.getElementById('searching-overlay').classList.add('hidden');
@@ -2887,12 +2805,6 @@
                 const wasFriendChat = roomContext ? roomContext.isFriendChat : state.isFriendChat;
                 deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
                     .catch(error => console.error('Queue cleanup failed:', error));
-                removePresenceNode(`presence/match_queue/${currentUser.uid}`)
-                    .catch(error => console.error('Queue presence cleanup failed:', error));
-                if (roomToClose) {
-                    removePresenceNode(`presence/chat_rooms/${roomToClose}/${currentUser.uid}`)
-                        .catch(error => console.error('Room presence cleanup failed:', error));
-                }
                 if (roomToClose && !wasFriendChat) {
                     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomToClose);
                     (async () => {
@@ -2910,7 +2822,6 @@
             resetPartnerTypingSources();
             clearInterval(state.queueHeartbeat);
             clearTimeout(state.interestFallbackTimer);
-            if (state.unsubRoomPresence) { state.unsubRoomPresence(); state.unsubRoomPresence = null; }
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
             if (state.unsubPartnerPresence) { state.unsubPartnerPresence(); state.unsubPartnerPresence = null; }
