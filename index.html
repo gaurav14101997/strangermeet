@@ -1556,7 +1556,9 @@
                 const deletes = [];
                 snap.forEach(d => deletes.push(deleteDoc(d.ref).catch(() => {})));
                 await Promise.all(deletes);
-            } catch (e) {}
+            } catch (error) {
+                console.error('Room message cleanup failed:', error);
+            }
         }
 
         window.unfriendUser = async (friendUid) => {
@@ -2882,17 +2884,25 @@
         };
 
         window.leaveToLobby = async () => {
-            if (rtcState.callId || rtcState.pc) await endCall(true);
-            clearMyTypingFlag();
-            await notifyRoomClosed();
-            cleanupSession();
+            state.searchToken++;
+            const roomContext = {
+                roomId: state.roomId,
+                isFriendChat: state.isFriendChat
+            };
+            const hasActiveCall = Boolean(rtcState.callId || rtcState.pc);
             state.status = 'lobby';
+            cleanupSession();
             const chatView = document.getElementById('chat-view');
             chatView.classList.add('hidden');
             chatView.classList.remove('flex');
             document.getElementById('lobby-view').classList.remove('hidden');
             document.getElementById('adsense-info-section').classList.remove('hidden');
             document.getElementById('seo-intro-section').classList.remove('hidden');
+
+            if (hasActiveCall) {
+                endCall(true).catch(error => console.error('Call cleanup failed:', error));
+            }
+            notifyRoomClosed(roomContext).catch(error => console.error('Room cleanup failed:', error));
         };
 
         function handlePartnerDisconnected() {
@@ -2914,30 +2924,26 @@
             appendSystemBanner(`${state.partnerName} has disconnected.`);
         }
 
-        async function notifyRoomClosed() {
+        async function notifyRoomClosed(roomContext = null) {
             if (useFirebase && currentUser) {
-                const roomToClose = state.roomId;
-                const wasFriendChat = state.isFriendChat;
-                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid)).catch(() => {});
-                try {
-                    await removePresenceNode(`presence/match_queue/${currentUser.uid}`);
-                } catch (error) {
-                    console.error('Queue presence cleanup failed:', error);
-                    showToast('Presence cleanup failed; server disconnect cleanup remains active.');
-                }
+                const roomToClose = roomContext ? roomContext.roomId : state.roomId;
+                const wasFriendChat = roomContext ? roomContext.isFriendChat : state.isFriendChat;
+                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
+                    .catch(error => console.error('Queue cleanup failed:', error));
+                removePresenceNode(`presence/match_queue/${currentUser.uid}`)
+                    .catch(error => console.error('Queue presence cleanup failed:', error));
                 if (roomToClose) {
-                    try {
-                        await removePresenceNode(`presence/chat_rooms/${roomToClose}/${currentUser.uid}`);
-                    } catch (error) {
-                        console.error('Room presence cleanup failed:', error);
-                        showToast('Presence cleanup failed; server disconnect cleanup remains active.');
-                    }
+                    removePresenceNode(`presence/chat_rooms/${roomToClose}/${currentUser.uid}`)
+                        .catch(error => console.error('Room presence cleanup failed:', error));
                 }
                 if (roomToClose && !wasFriendChat) {
                     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomToClose);
-                    await updateDoc(roomRef, { active: false, lastActivity: Date.now() }).catch(() => {});
-                    await purgeRoomMessages(roomToClose);
-                    deleteDoc(roomRef).catch(() => {});
+                    (async () => {
+                        await updateDoc(roomRef, { active: false, lastActivity: Date.now() })
+                            .catch(error => console.error('Room status cleanup failed:', error));
+                        await purgeRoomMessages(roomToClose);
+                        await deleteDoc(roomRef).catch(error => console.error('Room deletion failed:', error));
+                    })().catch(error => console.error('Room cleanup failed:', error));
                 }
             }
         }
