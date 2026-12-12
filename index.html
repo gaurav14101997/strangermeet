@@ -200,6 +200,12 @@
                 <span id="friends-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px]">0</span>
             </button>
 
+            <button id="install-app-btn" type="button" aria-label="Install App" title="Install App" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors whitespace-nowrap">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Install App</span>
+                <span class="sm:hidden">Install</span>
+            </button>
+
             <button id="sound-toggle" onclick="toggleSound()" title="Mute/Unmute" class="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
                 <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4"></i>
             </button>
@@ -712,6 +718,42 @@
         if (!localStorage.getItem('sm_cookies_accepted')) {
             document.getElementById('cookie-banner').classList.remove('hidden');
         }
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .catch(error => console.error('Service worker registration failed:', error));
+            });
+        }
+
+        let deferredInstallPrompt = null;
+        const installAppButton = document.getElementById('install-app-btn');
+
+        window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            deferredInstallPrompt = event;
+            installAppButton.classList.remove('hidden');
+        });
+
+        installAppButton.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) return;
+            const installPrompt = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            installAppButton.classList.add('hidden');
+            try {
+                await installPrompt.prompt();
+                await installPrompt.userChoice;
+            } catch (error) {
+                console.error('Install prompt failed:', error);
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            installAppButton.classList.add('hidden');
+        });
     </script>
 
     <!-- FIREBASE + MATCHMAKING + TYPING + SEEN RECEIPTS + WEBRTC LOGIC -->
