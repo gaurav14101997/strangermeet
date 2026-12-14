@@ -687,6 +687,7 @@
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js')
+                    .then(reg => reg.update())
                     .catch(error => console.error('Service worker registration failed:', error));
             });
         }
@@ -1978,6 +1979,10 @@
                 candidates.push({ id: d.id, overlap, ...data });
             });
             candidates.sort((a, b) => b.overlap - a.overlap || (a.createdAt || 0) - (b.createdAt || 0));
+            if (state.status === 'searching' && state.searchToken === searchToken) {
+                document.getElementById('searching-subtext').textContent =
+                    `In queue • ${candidates.length} stranger(s) available...`;
+            }
 
             for (const candidate of candidates) {
                 if (state.status !== 'searching' || state.searchToken !== searchToken) return false;
@@ -2032,6 +2037,8 @@
 
                 } catch (txErr) {
                     console.warn('Could not claim matchmaking candidate:', txErr);
+                    document.getElementById('searching-subtext').textContent =
+                        `Match error: ${txErr.code || txErr.message || 'retrying'}`;
                     continue;
                 }
                 if (!claimed) continue;
@@ -2056,6 +2063,8 @@
                     roomId: null,
                     createdAt: Date.now()
                 });
+                document.getElementById('searching-subtext').textContent =
+                    'In queue • Searching for online users...';
                 if (state.status !== 'searching' || state.searchToken !== searchToken) {
                     deleteDoc(myQueueRef).catch(() => {});
                     return;
@@ -2097,7 +2106,11 @@
                         await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
                         await enterConnectedRoom(data.roomId, partnerId, pName, pTags);
                     }
-                }, (err) => console.error('Queue snapshot error:', err));
+                }, (err) => {
+                    console.error('Queue snapshot error:', err);
+                    document.getElementById('searching-subtext').textContent =
+                        'Queue listener error: ' + (err.code || err.message);
+                });
 
                 if (await findAndClaimQueueCandidate(state.interests.length > 0, searchToken)) return;
 
