@@ -811,6 +811,7 @@
             unsubPartnerPresence: null,
             presenceHeartbeat: null,
             queueHeartbeat: null,
+            matchRetryTimer: null,
             interestFallbackTimer: null
         };
 
@@ -1990,8 +1991,13 @@
                 let claimed;
                 try {
                     claimed = await runTransaction(db, async (transaction) => {
+                        const myRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
                         const qRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', candidate.id);
-                        const qSnap = await transaction.get(qRef);
+                        const [mySnap, qSnap] = await Promise.all([
+                            transaction.get(myRef),
+                            transaction.get(qRef)
+                        ]);
+                        if (!mySnap.exists() || mySnap.data().status !== 'waiting') return null;
                         if (!qSnap.exists()) return null;
                         const qData = qSnap.data();
                         if (qData.status !== 'waiting') return null;
@@ -2015,6 +2021,7 @@
                             lastActivity: ts
                         });
                         transaction.update(qRef, { status: 'matched', roomId: newRoomId });
+                        transaction.delete(myRef);
 
                         return {
                             roomId: newRoomId,
@@ -2030,8 +2037,6 @@
                 }
                 if (!claimed) continue;
 
-                const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
-                await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
                 await enterConnectedRoom(claimed.roomId, claimed.partnerUid, claimed.partnerName, claimed.partnerInterests);
                 return true;
             }
@@ -2044,9 +2049,6 @@
             const myQueueRef = doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', uid);
 
             try {
-                if (await findAndClaimQueueCandidate(state.interests.length > 0, searchToken)) return;
-                if (state.status !== 'searching' || state.searchToken !== searchToken) return;
-
                 await setDoc(myQueueRef, {
                     alias: state.alias,
                     interests: state.interests,
@@ -2055,15 +2057,10 @@
                     roomId: null,
                     createdAt: Date.now()
                 });
-
-                clearInterval(state.queueHeartbeat);
-                state.queueHeartbeat = setInterval(() => {
-                    if (state.status === 'searching' && currentUser && state.searchToken === searchToken) {
-                        updateDoc(myQueueRef, { createdAt: Date.now() }).catch(error => console.warn('Queue heartbeat failed:', error));
-                    } else {
-                        clearInterval(state.queueHeartbeat);
-                    }
-                }, 15000);
+                if (state.status !== 'searching' || state.searchToken !== searchToken) {
+                    deleteDoc(myQueueRef).catch(() => {});
+                    return;
+                }
 
                 let matchHandled = false;
                 state.unsubRoom = onSnapshot(myQueueRef, async (docSnap) => {
@@ -2073,6 +2070,8 @@
                     if (data.status === 'matched' && data.roomId) {
                         matchHandled = true;
                         clearInterval(state.queueHeartbeat);
+                        clearInterval(state.matchRetryTimer);
+                        state.matchRetryTimer = null;
                         clearTimeout(state.interestFallbackTimer);
                         const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
                         if (!rSnap.exists() || rSnap.data().active === false) {
@@ -2086,14 +2085,37 @@
                         const partnerId = (rData.users || []).find(id => id !== uid);
                         const pName = (rData.aliases && rData.aliases[partnerId]) || 'Stranger';
                         const pTags = (rData.interests && rData.interests[partnerId]) || [];
+                        await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
                         await enterConnectedRoom(data.roomId, partnerId, pName, pTags);
                     }
                 }, (err) => console.error('Queue snapshot error:', err));
 
+                if (await findAndClaimQueueCandidate(state.interests.length > 0, searchToken)) return;
+
+                clearInterval(state.queueHeartbeat);
+                state.queueHeartbeat = setInterval(() => {
+                    if (state.status === 'searching' && currentUser && state.searchToken === searchToken) {
+                        updateDoc(myQueueRef, { createdAt: Date.now() }).catch(error => console.warn('Queue heartbeat failed:', error));
+                    } else {
+                        clearInterval(state.queueHeartbeat);
+                    }
+                }, 15000);
+
+                clearInterval(state.matchRetryTimer);
+                state.matchRetryTimer = setInterval(async () => {
+                    if (state.status !== 'searching' || state.searchToken !== searchToken || matchHandled) {
+                        clearInterval(state.matchRetryTimer);
+                        state.matchRetryTimer = null;
+                        return;
+                    }
+                    const strictInterests = state.interests.length > 0 && (Date.now() - state.searchStartedAt < 10000);
+                    await findAndClaimQueueCandidate(strictInterests, searchToken).catch(() => {});
+                }, 1500);
+
                 if (state.interests.length) {
                     const remainingSearchTime = Math.max(0, 10000 - (Date.now() - state.searchStartedAt));
                     state.interestFallbackTimer = setTimeout(async () => {
-                        if (state.status !== 'searching' || state.searchToken !== searchToken) return;
+                        if (state.status !== 'searching' || state.searchToken !== searchToken || matchHandled) return;
                         document.getElementById('searching-subtext').textContent =
                             'No exact interest match online right now — connecting you with any available stranger...';
                         try {
@@ -2122,6 +2144,8 @@
             }
             clearTimeout(state.interestFallbackTimer);
             clearInterval(state.queueHeartbeat);
+            clearInterval(state.matchRetryTimer);
+            state.matchRetryTimer = null;
             if (state.unsubRoom) {
                 state.unsubRoom();
                 state.unsubRoom = null;
@@ -2922,14 +2946,21 @@
         };
 
         window.handleNextAction = async () => {
-            if (rtcState.callId || rtcState.pc) await endCall(true);
             if (state.status === 'searching') {
                 leaveToLobby();
                 return;
             }
+            const roomContext = {
+                roomId: state.roomId,
+                isFriendChat: state.isFriendChat
+            };
+            const hasActiveCall = Boolean(rtcState.callId || rtcState.pc);
             clearMyTypingFlag();
-            await notifyRoomClosed();
             beginSearch();
+            if (hasActiveCall) {
+                endCall(true).catch(error => console.error('Call cleanup failed:', error));
+            }
+            notifyRoomClosed(roomContext).catch(error => console.error('Room cleanup failed:', error));
         };
 
         window.leaveToLobby = async () => {
@@ -2996,6 +3027,8 @@
             clearMyTypingFlag();
             resetPartnerTypingSources();
             clearInterval(state.queueHeartbeat);
+            clearInterval(state.matchRetryTimer);
+            state.matchRetryTimer = null;
             clearTimeout(state.interestFallbackTimer);
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
