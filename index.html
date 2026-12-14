@@ -761,7 +761,7 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'strangermeet-d15c0';
         const MAX_ROOM_MESSAGES = 50;
         const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
-        const QUEUE_FRESH_MS = 45000;
+        const QUEUE_FRESH_MS = 120000;
 
         let firebaseConfig = defaultFirebaseConfig;
         try {
@@ -776,20 +776,10 @@
         let useFirebase = false;
         let confirmResolver = null;
 
-        function loadBlockedUserIds() {
-            try {
-                const blocked = JSON.parse(sessionStorage.getItem('sm_blocked_users') || '[]');
-                return Array.isArray(blocked) ? blocked.filter(uid => typeof uid === 'string') : [];
-            } catch (error) {
-                console.warn('Could not read blocked users from session storage:', error);
-                return [];
-            }
-        }
-
         const state = {
             alias: localStorage.getItem('sm_alias') || 'Stranger',
             interests: [],
-            blockedUserIds: new Set(loadBlockedUserIds()),
+            blockedUserIds: new Set(),
             soundEnabled: true,
             status: 'lobby',
             roomId: null,
@@ -1971,14 +1961,17 @@
             if (!currentUser || state.status !== 'searching' || state.searchToken !== searchToken) return false;
             const uid = currentUser.uid;
             const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
-            const snap = await getDocs(query(queueCol, where('status', '==', 'waiting'), limit(25)));
+            const snap = await getDocs(query(queueCol, where('status', '==', 'waiting'), limit(100)));
             const now = Date.now();
             const candidates = [];
 
             snap.forEach(d => {
                 const data = d.data();
-                if (d.id === uid || state.blockedUserIds.has(d.id)
-                    || !(now - (data.createdAt || 0) < QUEUE_FRESH_MS)) return;
+                if (now - (data.createdAt || 0) >= QUEUE_FRESH_MS) {
+                    deleteDoc(d.ref).catch(() => {});
+                    return;
+                }
+                if (d.id === uid || state.blockedUserIds.has(d.id)) return;
                 const theirTags = Array.isArray(data.interests) ? data.interests : [];
                 const overlap = state.interests.filter(tag => theirTags.includes(tag)).length;
                 if (onlySharedMatches && state.interests.length && overlap === 0 && data.matchAny !== true) return;
@@ -2020,7 +2013,13 @@
                             createdAt: ts,
                             lastActivity: ts
                         });
-                        transaction.update(qRef, { status: 'matched', roomId: newRoomId });
+                        transaction.update(qRef, {
+                            status: 'matched',
+                            roomId: newRoomId,
+                            partnerUid: uid,
+                            partnerName: state.alias,
+                            partnerInterests: state.interests
+                        });
                         transaction.delete(myRef);
 
                         return {
@@ -2073,6 +2072,16 @@
                         clearInterval(state.matchRetryTimer);
                         state.matchRetryTimer = null;
                         clearTimeout(state.interestFallbackTimer);
+                        if (data.partnerUid) {
+                            await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
+                            await enterConnectedRoom(
+                                data.roomId,
+                                data.partnerUid,
+                                data.partnerName || 'Stranger',
+                                data.partnerInterests || []
+                            );
+                            return;
+                        }
                         const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
                         if (!rSnap.exists() || rSnap.data().active === false) {
                             if (state.status === 'searching' && state.searchToken === searchToken) {
@@ -3063,16 +3072,7 @@
             const partnerUid = state.partnerUid;
             if (!partnerUid || state.isFriendChat) return;
 
-            try {
-                const blockedUserIds = new Set(state.blockedUserIds);
-                blockedUserIds.add(partnerUid);
-                sessionStorage.setItem('sm_blocked_users', JSON.stringify([...blockedUserIds]));
-                state.blockedUserIds.add(partnerUid);
-            } catch (error) {
-                console.error('Could not save blocked user:', error);
-                showToast('Could not block this user for the session');
-                return;
-            }
+            state.blockedUserIds.add(partnerUid);
 
             const reportData = {
                 reporterId: currentUser ? currentUser.uid : null,
