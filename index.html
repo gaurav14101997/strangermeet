@@ -799,6 +799,9 @@
             isFriendChat: false,
             friendAcceptedNotified: false,
             friendsMap: {},
+            unreadByFriend: {},
+            unsubFriendUnread: {},
+            unsubFriendPresence: {},
             presenceMap: {},
             renderedMsgIds: new Set(),
             unsubRoom: null,
@@ -1146,6 +1149,8 @@
             const now = Date.now();
             const diff = now - presenceData.lastSeen;
             if (presenceData.online && diff < 135000) {
+                if (presenceData.activity === 'in_call') return 'On another call';
+                if (presenceData.activity === 'in_chat') return 'In a chat';
                 return 'Online';
             }
             const d = new Date(presenceData.lastSeen);
@@ -1183,16 +1188,38 @@
 
         function setFriendPresenceUI(presenceData) {
             const online = isFriendOnline(presenceData);
+            const busy = online && (presenceData.activity === 'in_call' || presenceData.activity === 'in_chat');
+            const statusColor = !online
+                ? ['text-gray-500', 'dark:text-gray-400']
+                : busy
+                    ? ['text-amber-600', 'dark:text-amber-400', 'font-medium']
+                    : ['text-emerald-600', 'dark:text-emerald-400', 'font-medium'];
             const statusLabel = document.getElementById('shared-interests-label');
             const onlineDot = document.getElementById('online-dot');
-            statusLabel.textContent = online ? 'Online' : formatLastSeen(presenceData);
-            statusLabel.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'font-medium');
-            statusLabel.classList.remove('text-gray-500', 'dark:text-gray-400');
-            statusLabel.classList.add(...(online
-                ? ['text-emerald-600', 'dark:text-emerald-400', 'font-medium']
-                : ['text-gray-500', 'dark:text-gray-400']));
+            statusLabel.textContent = formatLastSeen(presenceData);
+            statusLabel.classList.remove(
+                'text-emerald-600', 'dark:text-emerald-400', 'text-amber-600', 'dark:text-amber-400',
+                'text-gray-500', 'dark:text-gray-400', 'font-medium'
+            );
+            statusLabel.classList.add(...statusColor);
             onlineDot.classList.toggle('hidden', !online);
+            onlineDot.classList.toggle('bg-amber-500', busy);
+            onlineDot.classList.toggle('bg-emerald-500', online && !busy);
             setMatchBadgeStatus(online);
+            const matchBadge = document.getElementById('match-badge');
+            if (matchBadge) {
+                matchBadge.textContent = formatLastSeen(presenceData);
+                matchBadge.classList.remove(
+                    'bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950', 'dark:text-emerald-400',
+                    'bg-amber-100', 'text-amber-700', 'dark:bg-amber-950', 'dark:text-amber-400',
+                    'bg-gray-100', 'text-gray-600', 'dark:bg-gray-800', 'dark:text-gray-400'
+                );
+                matchBadge.classList.add(...(online
+                    ? busy
+                        ? ['bg-amber-100', 'text-amber-700', 'dark:bg-amber-950', 'dark:text-amber-400']
+                        : ['bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950', 'dark:text-emerald-400']
+                    : ['bg-gray-100', 'text-gray-600', 'dark:bg-gray-800', 'dark:text-gray-400']));
+            }
         }
 
         async function runBackgroundGarbageCollector() {
@@ -1265,9 +1292,59 @@
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', currentUser.uid), {
                     online: isOnline,
                     lastSeen: Date.now(),
-                    alias: state.alias
+                    alias: state.alias,
+                    activity: rtcState.pc
+                        ? 'in_call'
+                        : state.status === 'connected' || state.status === 'friend_chat'
+                            ? 'in_chat'
+                            : 'available'
                 }, { merge: true });
-            } catch (e) {}
+            } catch (e) {
+                console.error('Presence update error:', e);
+            }
+        }
+
+        function cleanupFriendUnreadListeners() {
+            Object.values(state.unsubFriendUnread).forEach(unsubscribe => unsubscribe());
+            state.unsubFriendUnread = {};
+            state.unreadByFriend = {};
+            updateFriendsUI();
+        }
+
+        function cleanupFriendPresenceListeners() {
+            Object.values(state.unsubFriendPresence).forEach(unsubscribe => unsubscribe());
+            state.unsubFriendPresence = {};
+            state.presenceMap = {};
+            updateFriendsUI();
+        }
+
+        function listenToFriendUnread(friendUid) {
+            if (!useFirebase || !currentUser || state.unsubFriendUnread[friendUid]) return;
+            const fRoomId = getFriendRoomId(currentUser.uid, friendUid);
+            const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', fRoomId, 'messages');
+            const unreadQuery = query(msgsCol, where('seen', '==', false));
+            let hasInitialSnapshot = false;
+            let previousCount = 0;
+
+            state.unsubFriendUnread[friendUid] = onSnapshot(unreadQuery, (snap) => {
+                let unreadCount = 0;
+                snap.forEach(messageDoc => {
+                    if (messageDoc.data().senderId === friendUid) unreadCount++;
+                });
+
+                state.unreadByFriend[friendUid] = unreadCount;
+                updateFriendsUI();
+
+                if (hasInitialSnapshot && unreadCount > previousCount
+                    && (state.roomId !== fRoomId || document.hidden)) {
+                    const friend = state.friendsMap[friendUid];
+                    const friendName = friend && friend.name ? friend.name : 'Friend';
+                    playChime('msg');
+                    showToast(`New message from ${friendName}`);
+                }
+                previousCount = unreadCount;
+                hasInitialSnapshot = true;
+            }, (error) => console.error('Friend unread listener error:', error));
         }
 
         async function markUnreadMessagesAsSeen(roomId) {
@@ -1316,23 +1393,38 @@
                         }).catch(() => {});
                     }
                 }
+                cleanupSession(true);
             };
             window.addEventListener('beforeunload', handleUnload);
             window.addEventListener('pagehide', handleUnload);
         }
 
-        async function fetchFriendsPresence(friendUids) {
-            if (!useFirebase || !friendUids.length) return;
-            await Promise.all(friendUids.map(async (fUid) => {
-                try {
-                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', fUid));
-                    if (snap.exists()) {
-                        state.presenceMap[fUid] = snap.data();
+        function listenToFriendsPresence(friendUids) {
+            if (!useFirebase || !currentUser) return;
+            const friendUidSet = new Set(friendUids);
+            Object.keys(state.unsubFriendPresence).forEach(friendUid => {
+                if (!friendUidSet.has(friendUid)) {
+                    state.unsubFriendPresence[friendUid]();
+                    delete state.unsubFriendPresence[friendUid];
+                    delete state.presenceMap[friendUid];
+                }
+            });
+            friendUids.forEach(friendUid => {
+                if (state.unsubFriendPresence[friendUid]) return;
+                const presenceRef = doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', friendUid);
+                state.unsubFriendPresence[friendUid] = onSnapshot(presenceRef, (snap) => {
+                    const presenceData = snap.exists() ? snap.data() : null;
+                    if (presenceData) {
+                        state.presenceMap[friendUid] = presenceData;
                     } else {
-                        delete state.presenceMap[fUid];
+                        delete state.presenceMap[friendUid];
                     }
-                } catch (e) {}
-            }));
+                    updateFriendsUI();
+                    if (state.isFriendChat && state.partnerUid === friendUid) {
+                        setFriendPresenceUI(presenceData);
+                    }
+                }, (error) => console.error('Friend presence listener error:', error));
+            });
             updateFriendsUI();
         }
 
@@ -1342,6 +1434,10 @@
                 state.unsubPartnerPresence = null;
             }
             if (!useFirebase || !partnerUid) return;
+            if (state.unsubFriendPresence[partnerUid]) {
+                setFriendPresenceUI(state.presenceMap[partnerUid]);
+                return;
+            }
 
             const presRef = doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', partnerUid);
             state.unsubPartnerPresence = onSnapshot(presRef, (snap) => {
@@ -1351,6 +1447,7 @@
                 } else {
                     delete state.presenceMap[partnerUid];
                 }
+                updateFriendsUI();
 
                 if (state.isFriendChat && state.partnerUid === partnerUid) {
                     setFriendPresenceUI(pData);
@@ -1392,7 +1489,16 @@
                     map[d.id] = { uid: d.id, ...d.data() };
                 });
                 state.friendsMap = map;
-                fetchFriendsPresence(Object.keys(map));
+                const friendUids = new Set(Object.keys(map));
+                Object.keys(state.unsubFriendUnread).forEach(friendUid => {
+                    if (!friendUids.has(friendUid)) {
+                        state.unsubFriendUnread[friendUid]();
+                        delete state.unsubFriendUnread[friendUid];
+                        delete state.unreadByFriend[friendUid];
+                    }
+                });
+                friendUids.forEach(listenToFriendUnread);
+                listenToFriendsPresence(Object.keys(map));
                 updateFriendsUI();
                 updateChatHeaderActionButtons();
 
@@ -1409,9 +1515,13 @@
 
         function updateFriendsUI() {
             const friends = Object.values(state.friendsMap);
+            const totalUnread = Object.values(state.unreadByFriend).reduce((total, count) => total + count, 0);
             const badge = document.getElementById('friends-count-badge');
+            badge.classList.remove('bg-blue-600', 'bg-amber-500');
             if (friends.length > 0) {
-                badge.textContent = friends.length;
+                badge.textContent = totalUnread > 0 ? totalUnread : friends.length;
+                badge.classList.add(totalUnread > 0 ? 'bg-amber-500' : 'bg-blue-600');
+                badge.title = totalUnread > 0 ? `${totalUnread} unread friend message${totalUnread === 1 ? '' : 's'}` : `${friends.length} friend${friends.length === 1 ? '' : 's'}`;
                 badge.classList.remove('hidden');
             } else {
                 badge.classList.add('hidden');
@@ -1422,11 +1532,21 @@
             if (friends.length > 0) {
                 lobbyBox.classList.remove('hidden');
                 lobbyList.innerHTML = friends.slice(0, 4).map(f => {
-                    const online = isFriendOnline(state.presenceMap[f.uid]);
+                    const pData = state.presenceMap[f.uid];
+                    const online = isFriendOnline(pData);
+                    const busy = online && (pData.activity === 'in_call' || pData.activity === 'in_chat');
+                    const unread = state.unreadByFriend[f.uid] || 0;
+                    const statusClass = !online
+                        ? 'text-gray-500 dark:text-gray-400'
+                        : busy
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600 dark:text-emerald-400';
                     return `
                         <button type="button" data-action="open-chat" data-uid="${escapeHtml(f.uid)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-xs font-medium">
-                            <span class="w-2 h-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-gray-400'}"></span>
-                            ${escapeHtml(f.name || 'Friend')}
+                            <span class="w-2 h-2 rounded-full ${!online ? 'bg-gray-400' : busy ? 'bg-amber-500' : 'bg-emerald-500'}"></span>
+                            <span>${escapeHtml(f.name || 'Friend')}</span>
+                            <span class="${statusClass}">${escapeHtml(formatLastSeen(pData))}</span>
+                            ${unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">${unread}</span>` : ''}
                         </button>
                     `;
                 }).join('');
@@ -1442,7 +1562,14 @@
             modalList.innerHTML = friends.map(f => {
                 const pData = state.presenceMap[f.uid];
                 const online = isFriendOnline(pData);
-                const statusText = online ? 'Online' : formatLastSeen(pData);
+                const busy = online && (pData.activity === 'in_call' || pData.activity === 'in_chat');
+                const statusText = formatLastSeen(pData);
+                const unread = state.unreadByFriend[f.uid] || 0;
+                const statusClass = !online
+                    ? 'text-gray-500 dark:text-gray-400'
+                    : busy
+                        ? 'text-amber-600 dark:text-amber-400 font-medium'
+                        : 'text-emerald-600 dark:text-emerald-400 font-medium';
                 return `
                     <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -1450,11 +1577,14 @@
                                 <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
                                     ${escapeHtml((f.name || 'F').charAt(0).toUpperCase())}
                                 </div>
-                                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-gray-400'} ring-2 ring-white dark:ring-gray-800"></span>
+                                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${!online ? 'bg-gray-400' : busy ? 'bg-amber-500' : 'bg-emerald-500'} ring-2 ring-white dark:ring-gray-800"></span>
                             </div>
                             <div class="min-w-0">
-                                <p class="font-semibold text-sm truncate">${escapeHtml(f.name || 'Friend')}</p>
-                                <p class="text-[11px] truncate ${online ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-gray-500 dark:text-gray-400'}">${escapeHtml(statusText)}</p>
+                                <p class="font-semibold text-sm truncate flex items-center gap-1.5">
+                                    <span class="truncate">${escapeHtml(f.name || 'Friend')}</span>
+                                    ${unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">${unread}</span>` : ''}
+                                </p>
+                                <p class="text-[11px] truncate ${statusClass}">${escapeHtml(statusText)}</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-1 flex-shrink-0">
@@ -1500,7 +1630,7 @@
         document.getElementById('friends-modal-list').addEventListener('click', handleFriendListClick);
 
         window.openFriendsModal = () => {
-            fetchFriendsPresence(Object.keys(state.friendsMap));
+            listenToFriendsPresence(Object.keys(state.friendsMap));
             document.getElementById('friends-modal').classList.remove('hidden');
             document.getElementById('friends-modal').classList.add('flex');
         };
@@ -1733,6 +1863,7 @@
             document.getElementById('friend-request-banner').classList.add('hidden');
 
             setFriendPresenceUI(state.presenceMap[friendUid]);
+            updateMyPresence(true);
             document.getElementById('partner-avatar').textContent = state.partnerName.charAt(0).toUpperCase();
             document.getElementById('partner-name').textContent = state.partnerName;
 
@@ -1801,6 +1932,7 @@
             state.status = 'searching';
             state.isFriendChat = false;
             state.partnerUid = null;
+            updateMyPresence(true);
             state.friendAcceptedNotified = false;
             state.renderedMsgIds.clear();
 
@@ -1999,6 +2131,7 @@
             state.roomId = roomId;
             state.partnerUid = partnerUid;
             state.partnerName = partnerName;
+            updateMyPresence(true);
             state.friendAcceptedNotified = false;
             resetPartnerTypingSources();
 
@@ -2325,6 +2458,7 @@
             if (!rtcState.connected) {
                 rtcState.connected = true;
                 startCallTimer();
+                updateMyPresence(true);
             }
         }
 
@@ -2372,13 +2506,21 @@
                 snap.forEach(d => {
                     const data = d.data();
                     if (data.status === 'ringing' && (now - (data.createdAt || 0) < 45000)) {
+                        if (rtcState.pc) {
+                            updateDoc(d.ref, { status: 'busy' }).catch(error => console.error('Busy call update failed:', error));
+                            return;
+                        }
                         if (!activeRinging || (data.createdAt || 0) > (activeRinging.createdAt || 0)) {
                             activeRinging = { id: d.id, ...data };
                         }
                     }
                 });
 
-                if (activeRinging && !rtcState.pc) {
+                if (rtcState.pc) {
+                    document.getElementById('incoming-call-banner').classList.add('hidden');
+                    rtcState.incomingCallData = null;
+                    rtcState.lastRungCallId = null;
+                } else if (activeRinging) {
                     rtcState.incomingCallData = activeRinging;
                     document.getElementById('incoming-caller-name').textContent = activeRinging.callerName || 'Friend';
                     document.getElementById('incoming-call-type').textContent = activeRinging.callType === 'video' ? 'Incoming Video Call...' : 'Incoming Voice Call...';
@@ -2435,6 +2577,7 @@
                 document.getElementById('local-video').srcObject = rtcState.localStream;
 
                 rtcState.pc = new RTCPeerConnection(ICE_SERVERS);
+                updateMyPresence(true);
                 attachPeerConnectionMonitors(rtcState.pc);
                 configureTypingDataChannel(rtcState.pc, true);
 
@@ -2492,6 +2635,12 @@
                     }
                     const data = snap.data();
                     if (!data || !rtcState.pc) return;
+
+                    if (data.status === 'busy') {
+                        showToast('Friend is busy on another call');
+                        endCall(false);
+                        return;
+                    }
 
                     if (data.status === 'declined' || data.status === 'ended') {
                         showToast(data.status === 'declined' ? 'Call declined' : 'Call ended');
@@ -2566,6 +2715,7 @@
                 document.getElementById('local-video').srcObject = rtcState.localStream;
 
                 rtcState.pc = new RTCPeerConnection(ICE_SERVERS);
+                updateMyPresence(true);
                 attachPeerConnectionMonitors(rtcState.pc);
                 configureTypingDataChannel(rtcState.pc, false);
 
@@ -2754,6 +2904,7 @@
                 rtcState.pc.close();
                 rtcState.pc = null;
             }
+            updateMyPresence(true);
             if (callIdToEnd && useFirebase) {
                 await deleteCallCandidates(callIdToEnd).catch(err => console.error('Call candidate cleanup error:', err));
             }
@@ -2789,6 +2940,7 @@
             };
             const hasActiveCall = Boolean(rtcState.callId || rtcState.pc);
             state.status = 'lobby';
+            updateMyPresence(true);
             cleanupSession();
             const chatView = document.getElementById('chat-view');
             chatView.classList.add('hidden');
@@ -2805,6 +2957,7 @@
         function handlePartnerDisconnected() {
             clearMyTypingFlag();
             state.status = 'disconnected';
+            updateMyPresence(true);
             resetPartnerTypingSources();
             document.getElementById('message-input').disabled = true;
             document.getElementById('send-btn').disabled = true;
@@ -2839,7 +2992,7 @@
             }
         }
 
-        function cleanupSession() {
+        function cleanupSession(cleanupFriendListeners = false) {
             clearMyTypingFlag();
             resetPartnerTypingSources();
             clearInterval(state.queueHeartbeat);
@@ -2847,6 +3000,10 @@
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
             if (state.unsubPartnerPresence) { state.unsubPartnerPresence(); state.unsubPartnerPresence = null; }
+            if (cleanupFriendListeners) {
+                cleanupFriendUnreadListeners();
+                cleanupFriendPresenceListeners();
+            }
             state.roomId = null;
         }
 
