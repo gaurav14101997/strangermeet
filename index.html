@@ -693,23 +693,46 @@
 
         let deferredInstallPrompt = null;
         const installAppButton = document.getElementById('install-app-btn');
+        const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const showInstallGuide = () => {
+            const isIos = /iPad|iPhone|iPod/.test(window.navigator.userAgent) ||
+                (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+            document.getElementById('legalTitle').innerText = 'Install StrangerMeet';
+            document.getElementById('legalBody').innerHTML = isIos
+                ? '<ol class="list-decimal list-inside space-y-2"><li>Tap the Share button at the bottom of Safari.</li><li>Scroll down and tap \'Add to Home Screen\'.</li></ol>'
+                : '<ol class="list-decimal list-inside space-y-2"><li>Tap the three-dots (⋮) menu in the corner and choose \'Open in Chrome / Browser\'.</li><li>Tap \'Install App\' or \'Add to Home Screen\'.</li></ol>';
+            document.getElementById('legalModal').classList.remove('hidden');
+            document.getElementById('legalModal').classList.add('flex');
+        };
+
+        if (!isStandalone()) {
+            installAppButton.classList.remove('hidden');
+        }
 
         window.addEventListener('beforeinstallprompt', (event) => {
             event.preventDefault();
+            if (isStandalone()) return;
             deferredInstallPrompt = event;
             installAppButton.classList.remove('hidden');
         });
 
         installAppButton.addEventListener('click', async () => {
-            if (!deferredInstallPrompt) return;
+            if (!deferredInstallPrompt) {
+                if (!isStandalone()) showInstallGuide();
+                return;
+            }
             const installPrompt = deferredInstallPrompt;
             deferredInstallPrompt = null;
             installAppButton.classList.add('hidden');
             try {
                 await installPrompt.prompt();
-                await installPrompt.userChoice;
+                const choice = await installPrompt.userChoice;
+                if (choice.outcome === 'dismissed' && !isStandalone()) {
+                    installAppButton.classList.remove('hidden');
+                }
             } catch (error) {
                 console.error('Install prompt failed:', error);
+                if (!isStandalone()) installAppButton.classList.remove('hidden');
             }
         });
 
