@@ -2969,7 +2969,7 @@
             if (hasActiveCall) {
                 endCall(true).catch(error => console.error('Call cleanup failed:', error));
             }
-            notifyRoomClosed(roomContext).catch(error => console.error('Room cleanup failed:', error));
+            notifyRoomClosed(roomContext, true).catch(error => console.error('Room cleanup failed:', error));
         };
 
         window.leaveToLobby = async () => {
@@ -3014,12 +3014,14 @@
             appendSystemBanner(`${state.partnerName} has disconnected.`);
         }
 
-        async function notifyRoomClosed(roomContext = null) {
+        async function notifyRoomClosed(roomContext = null, keepQueue = false) {
             if (useFirebase && currentUser) {
                 const roomToClose = roomContext ? roomContext.roomId : state.roomId;
                 const wasFriendChat = roomContext ? roomContext.isFriendChat : state.isFriendChat;
-                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
-                    .catch(error => console.error('Queue cleanup failed:', error));
+                if (!keepQueue) {
+                    deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
+                        .catch(error => console.error('Queue cleanup failed:', error));
+                }
                 if (roomToClose && !wasFriendChat) {
                     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomToClose);
                     (async () => {
