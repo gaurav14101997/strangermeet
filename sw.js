@@ -9,7 +9,8 @@ self.addEventListener('activate', event => {
 const CACHE_NAME = 'strangermeet-network-v1';
 
 self.addEventListener('fetch', event => {
-    if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+    const requestUrl = new URL(event.request.url);
+    if (event.request.method !== 'GET' || requestUrl.origin !== self.location.origin || requestUrl.pathname === '/ads.txt') return;
 
     event.respondWith((async () => {
         let response;
