@@ -189,22 +189,21 @@
             <button type="button" onclick="openLegal('about')" class="hover:text-blue-600 transition-colors">About</button>
         </nav>
 
-        <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-0 sm:gap-2">
             <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>Live</span>
             </div>
 
-            <button id="friends-btn" onclick="openFriendsModal()" title="My Friends" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors">
+            <button id="friends-btn" onclick="openFriendsModal()" title="My Friends" class="relative flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors">
                 <i data-lucide="users" class="w-4 h-4"></i>
                 <span>Friends</span>
                 <span id="friends-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px]">0</span>
             </button>
 
-            <button id="install-app-btn" type="button" aria-label="Install App" title="Install App" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors whitespace-nowrap">
+            <button id="install-app-btn" type="button" aria-label="Install App" title="Install App" class="hidden inline-flex items-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors whitespace-nowrap">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">Install App</span>
-                <span class="sm:hidden">Install</span>
             </button>
 
             <button id="sound-toggle" onclick="toggleSound()" title="Mute/Unmute" class="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
@@ -215,6 +214,33 @@
                 <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
                 <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
             </button>
+
+            <div id="header-auth-corner" class="relative">
+                <button id="header-auth-btn" type="button" onclick="toggleAuthPopover(event)" title="Optional: Sign in with Google to save friends" aria-label="Optional: Sign in with Google to save friends" aria-expanded="false" aria-controls="auth-popover" class="relative inline-flex items-center gap-1.5 p-1 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <svg id="header-auth-google-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="w-4 h-4" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.99 46.98 31.92 46.98 24.55z"/>
+                        <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.54 2.56 10.78l7.97-6.19z"/>
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    </svg>
+                    <svg id="header-auth-account-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden w-4 h-4" aria-hidden="true">
+                        <circle cx="12" cy="8" r="5"/>
+                        <path d="M20 21a8 8 0 0 0-16 0"/>
+                    </svg>
+                    <span id="header-auth-online-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#22c55e] ring-2 ring-white dark:ring-gray-900" aria-hidden="true"></span>
+                    <span id="header-auth-label" class="hidden sm:inline text-xs font-semibold">Sign in</span>
+                </button>
+                <div id="auth-popover" class="hidden absolute right-0 top-full mt-2 z-50 w-64 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 shadow-xl">
+                    <div id="auth-guest-content">
+                        <p class="text-xs leading-relaxed text-gray-600 dark:text-gray-300">Optional — save &amp; sync your friends across devices</p>
+                        <button type="button" onclick="signInWithGoogle()" class="mt-3 w-full rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors">Continue with Google</button>
+                    </div>
+                    <div id="auth-account-content" class="hidden">
+                        <p id="auth-account-email" class="truncate text-xs text-gray-600 dark:text-gray-300"></p>
+                        <button type="button" onclick="signOutAccount()" class="mt-3 w-full rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Sign Out</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -747,7 +773,7 @@
     <!-- FIREBASE + MATCHMAKING + TYPING + SEEN RECEIPTS + WEBRTC LOGIC -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, onAuthStateChanged, linkWithPopup, signInWithCredential, signInAnonymously, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, addDoc, getDocs, query, where, limit, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const defaultFirebaseConfig = {
@@ -880,6 +906,7 @@
         // Escape key closes open modals
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                closeAuthPopover();
                 closeLegal();
                 closeFriendsModal();
                 closeImageModal();
@@ -887,6 +914,95 @@
                 resolveConfirmModal(false);
             }
         });
+
+        document.addEventListener('click', (event) => {
+            const corner = document.getElementById('header-auth-corner');
+            if (corner && !corner.contains(event.target)) closeAuthPopover();
+        });
+
+        function closeAuthPopover() {
+            document.getElementById('auth-popover').classList.add('hidden');
+            document.getElementById('header-auth-btn').setAttribute('aria-expanded', 'false');
+        }
+
+        window.toggleAuthPopover = (event) => {
+            event.stopPropagation();
+            const popover = document.getElementById('auth-popover');
+            const isOpening = popover.classList.contains('hidden');
+            popover.classList.toggle('hidden', !isOpening);
+            document.getElementById('header-auth-btn').setAttribute('aria-expanded', String(isOpening));
+        };
+
+        function updateAuthCornerUI() {
+            const isGoogleLinked = Boolean(currentUser && !currentUser.isAnonymous);
+            document.getElementById('header-auth-google-icon').classList.toggle('hidden', isGoogleLinked);
+            document.getElementById('header-auth-account-icon').classList.toggle('hidden', !isGoogleLinked);
+            document.getElementById('header-auth-online-dot').classList.toggle('hidden', !isGoogleLinked);
+            document.getElementById('header-auth-label').classList.toggle('sm:inline', !isGoogleLinked);
+            document.getElementById('auth-guest-content').classList.toggle('hidden', isGoogleLinked);
+            document.getElementById('auth-account-content').classList.toggle('hidden', !isGoogleLinked);
+            document.getElementById('auth-account-email').textContent = isGoogleLinked
+                ? (currentUser.email || 'Google account')
+                : '';
+            const button = document.getElementById('header-auth-btn');
+            button.title = isGoogleLinked ? 'Google account' : 'Optional: Sign in with Google to save friends';
+            button.setAttribute('aria-label', button.title);
+        }
+
+        window.signInWithGoogle = async () => {
+            if (!currentUser || !currentUser.isAnonymous) return;
+            const provider = new GoogleAuthProvider();
+            try {
+                const res = await linkWithPopup(currentUser, provider);
+                currentUser = res.user;
+                useFirebase = Boolean(currentUser);
+                updateAuthCornerUI();
+                closeAuthPopover();
+                showToast('Friends saved to your Google account!');
+            } catch (error) {
+                if (error.code === 'auth/popup-closed-by-user') return;
+                if (error.code === 'auth/credential-already-in-use') {
+                    const cred = GoogleAuthProvider.credentialFromError(error);
+                    if (!cred) {
+                        console.error('Google sign-in credential unavailable:', error);
+                        showToast('Could not complete Google sign-in. Please try again.');
+                        return;
+                    }
+                    try {
+                        await signInWithCredential(auth, cred);
+                        window.location.reload();
+                    } catch (signInError) {
+                        console.error('Existing Google account sign-in failed:', signInError);
+                        showToast('Could not sign in to that Google account. Please try again.');
+                    }
+                    return;
+                }
+                if (error.code === 'auth/popup-blocked') {
+                    showToast('Sign-in popup was blocked. Open this site in Chrome instead of an in-app browser.');
+                    return;
+                }
+                if (error.code === 'auth/unauthorized-domain') {
+                    showToast('Google sign-in is not enabled for this domain.');
+                    return;
+                }
+                console.error('Google sign-in failed:', error);
+                showToast('Google sign-in failed. Please try again.');
+            }
+        };
+
+        window.signOutAccount = async () => {
+            const confirmed = typeof showConfirmModal === 'function'
+                ? await showConfirmModal('Sign Out?', 'Your friends are saved to your Google account. You can continue as a guest.', 'Sign Out', true)
+                : window.confirm('Sign out of your Google account?');
+            if (!confirmed) return;
+            try {
+                await signOut(auth);
+                window.location.reload();
+            } catch (error) {
+                console.error('Sign out failed:', error);
+                showToast('Could not sign out. Please try again.');
+            }
+        };
 
         // Custom Confirm Modal (works in all mobile webviews)
         function showConfirmModal(title, message, confirmLabel = 'Confirm', isDanger = false) {
@@ -1453,13 +1569,24 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+                let user = await new Promise((resolve) => {
+                    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+                        unsubscribe();
+                        resolve(authUser);
+                    });
+                });
+                if (!user) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const credential = await signInWithCustomToken(auth, __initial_auth_token);
+                        user = credential.user;
+                    } else {
+                        const credential = await signInAnonymously(auth);
+                        user = credential.user;
+                    }
                 }
-                currentUser = auth.currentUser;
-                useFirebase = Boolean(currentUser);
+                currentUser = user;
+                useFirebase = Boolean(user);
+                updateAuthCornerUI();
 
                 if (useFirebase && currentUser) {
                     startPresenceTracking();
