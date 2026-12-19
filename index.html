@@ -12,6 +12,8 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=5">
     <link rel="shortcut icon" href="/favicon.ico?v=5">
     <link rel="apple-touch-icon" href="/favicon.png?v=5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="StrangerMeet">
     <link rel="manifest" href="/manifest.json">
 
     <script>
@@ -745,7 +747,12 @@
                 (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
             document.getElementById('legalTitle').innerText = 'Install StrangerMeet';
             document.getElementById('legalBody').innerHTML = isIos
-                ? '<ol class="list-decimal list-inside space-y-2"><li>Tap the Share button at the bottom of Safari.</li><li>Scroll down and tap \'Add to Home Screen\'.</li></ol>'
+                ? `<ol class="list-decimal list-inside space-y-2">
+                    <li>Tap the Share button <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 12V2m0 0L6.5 5.5M10 2l3.5 3.5M4 9v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9"/></svg> — on newer iPhone Safari layouts, check inside the ≡ menu next to the address bar if Share isn't directly at the bottom.</li>
+                    <li>Scroll down and tap 'Add to Home Screen'.</li>
+                    <li>Tap 'Add' in the top-right corner.</li>
+                </ol>
+                <button type="button" onclick="closeLegal()" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700">Got it</button>`
                 : '<ol class="list-decimal list-inside space-y-2"><li>Tap the three-dots (⋮) menu in the corner and choose \'Open in Chrome / Browser\'.</li><li>Tap \'Install App\' or \'Add to Home Screen\'.</li></ol>';
             document.getElementById('legalModal').classList.remove('hidden');
             document.getElementById('legalModal').classList.add('flex');
