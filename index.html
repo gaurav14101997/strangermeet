@@ -814,7 +814,11 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'strangermeet-d15c0';
         const MAX_ROOM_MESSAGES = 50;
         const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
-        const QUEUE_FRESH_MS = 120000;
+        const QUEUE_FRESH_MS = 15 * 60 * 1000;
+        const PRESENCE_HEARTBEAT_MS = 120000;
+        const PRESENCE_ONLINE_THRESHOLD_MS = 180000;
+        const GARBAGE_COLLECTOR_INTERVAL_MS = 6 * 60 * 60 * 1000;
+        const MATCHMAKING_QUOTA_ERROR = 'Daily server limit reached — please try again later';
 
         let firebaseConfig = defaultFirebaseConfig;
         try {
@@ -852,9 +856,8 @@
             unsubFriends: null,
             unsubIncomingCalls: null,
             unsubPartnerPresence: null,
+            unsubQueueCandidates: null,
             presenceHeartbeat: null,
-            queueHeartbeat: null,
-            matchRetryTimer: null,
             interestFallbackTimer: null
         };
 
@@ -911,9 +914,14 @@
 
         let pendingCandidates = [];
         let typingClearTimer = null;
-        let typingRefreshTimer = null;
         let lastMessageSentAt = 0;
         let myTypingActive = false;
+        let hiddenSince = null;
+        let lastPresenceSignature = null;
+        const presenceWritesInFlight = new Set();
+        const seenMessageIds = new Set();
+        const deletedMessageIds = new Set();
+        const busyCallUpdatesInFlight = new Set();
         const TYPING_STATUS_TTL_MS = 5000;
         const partnerTypingSources = { firebase: false, dataChannel: false };
         const partnerTypingTimers = { firebase: null, dataChannel: null };
@@ -1081,16 +1089,33 @@
             }
 
             if (!myTypingActive) sendTypingStatus(true);
-            if (!typingRefreshTimer) {
-                typingRefreshTimer = setInterval(() => sendTypingStatus(true), 1000);
-            }
-            typingClearTimer = setTimeout(clearMyTypingFlag, 2000);
+            typingClearTimer = setTimeout(clearMyTypingFlag, 3500);
         }
         messageInputEl.addEventListener('input', handleMessageTyping);
         messageInputEl.addEventListener('compositionupdate', handleMessageTyping);
 
-        function sendTypingStatus(isTyping) {
+        function sendTypingStatus(isTyping, forceDataChannel = false) {
             const active = isTyping === true;
+            if (myTypingActive === active) {
+                if (!forceDataChannel) return;
+                const channel = rtcState.dataChannel;
+                if (channel && channel.readyState === 'open'
+                    && channel.label === 'typing-status'
+                    && rtcState.dataChannelRoomId === state.roomId
+                    && rtcState.dataChannelPartnerUid === state.partnerUid) {
+                    try {
+                        channel.send(JSON.stringify({
+                            type: 'typing',
+                            roomId: state.roomId,
+                            senderUid: currentUser.uid,
+                            active
+                        }));
+                    } catch (error) {
+                        console.warn('Typing DataChannel send failed:', error);
+                    }
+                }
+                return;
+            }
             myTypingActive = active;
             if (!currentUser || !state.roomId) return;
             const payload = JSON.stringify({
@@ -1120,9 +1145,7 @@
 
         function clearMyTypingFlag() {
             clearTimeout(typingClearTimer);
-            clearInterval(typingRefreshTimer);
             typingClearTimer = null;
-            typingRefreshTimer = null;
             if (myTypingActive) sendTypingStatus(false);
         }
 
@@ -1192,7 +1215,7 @@
             rtcState.dataChannelRoomId = state.roomId;
             rtcState.dataChannelPartnerUid = state.partnerUid;
             channel.onopen = () => {
-                if (rtcState.dataChannel === channel && myTypingActive) sendTypingStatus(true);
+                if (rtcState.dataChannel === channel && myTypingActive) sendTypingStatus(true, true);
             };
             channel.onmessage = event => handleTypingDataChannelMessage(event.data);
             channel.onclose = () => {
@@ -1282,7 +1305,7 @@
             if (!presenceData || !presenceData.lastSeen) return 'Offline';
             const now = Date.now();
             const diff = now - presenceData.lastSeen;
-            if (presenceData.online && diff < 135000) {
+            if (presenceData.online && diff < PRESENCE_ONLINE_THRESHOLD_MS) {
                 if (presenceData.activity === 'in_call') return 'On another call';
                 if (presenceData.activity === 'in_chat') return 'In a chat';
                 return 'Online';
@@ -1302,7 +1325,7 @@
 
         function isFriendOnline(presenceData) {
             if (!presenceData || !presenceData.lastSeen) return false;
-            return Boolean(presenceData.online && (Date.now() - presenceData.lastSeen < 135000));
+            return Boolean(presenceData.online && (Date.now() - presenceData.lastSeen < PRESENCE_ONLINE_THRESHOLD_MS));
         }
 
         function setMatchBadgeStatus(online) {
@@ -1359,24 +1382,32 @@
         async function runBackgroundGarbageCollector() {
             if (!useFirebase || !currentUser) return;
             const now = Date.now();
+            try {
+                const lastRun = parseInt(localStorage.getItem('sm_last_background_gc_at') || '0', 10) || 0;
+                if (now - lastRun < GARBAGE_COLLECTOR_INTERVAL_MS) return;
+                localStorage.setItem('sm_last_background_gc_at', String(now));
+            } catch (error) {
+                console.error('Garbage collector throttle storage error:', error);
+                return;
+            }
             const cutoff24h = now - MESSAGE_TTL_MS;
 
             try {
                 const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms');
-                const roomsQ = query(roomsCol, where('users', 'array-contains', currentUser.uid), limit(15));
+                const roomsQ = query(roomsCol, where('users', 'array-contains', currentUser.uid), limit(10));
                 const roomsSnap = await getDocs(roomsQ);
                 const oldRooms = roomsSnap.docs.filter(roomDoc => (roomDoc.data().lastActivity || 0) < cutoff24h);
 
                 for (const roomDoc of oldRooms) {
                     const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomDoc.id, 'messages');
-                    const msgsSnap = await getDocs(msgsCol);
+                    const msgsSnap = await getDocs(query(msgsCol, limit(10)));
                     const msgDeletes = [];
-                    msgsSnap.forEach(m => msgDeletes.push(deleteDoc(m.ref).catch(() => {})));
+                    msgsSnap.forEach(m => msgDeletes.push(deleteMessageOnce(m.ref, roomDoc.id)));
                     await Promise.all(msgDeletes);
 
-                    if (!roomDoc.data().isFriendRoom) {
+                    if (!roomDoc.data().isFriendRoom && msgsSnap.size < 10) {
                         await deleteDoc(roomDoc.ref).catch(() => {});
-                    } else {
+                    } else if (roomDoc.data().isFriendRoom && msgsSnap.size < 10) {
                         await updateDoc(roomDoc.ref, { lastActivity: now }).catch(() => {});
                     }
                 }
@@ -1386,7 +1417,7 @@
 
             try {
                 const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
-                const oldQueueQ = query(queueCol, where('createdAt', '<', now - 120000), limit(5));
+                const oldQueueQ = query(queueCol, where('createdAt', '<', now - QUEUE_FRESH_MS), limit(10));
                 const oldQueueSnap = await getDocs(oldQueueQ);
                 oldQueueSnap.forEach(qDoc => deleteDoc(qDoc.ref).catch(() => {}));
             } catch (e) {
@@ -1395,12 +1426,23 @@
 
             try {
                 const callsCol = collection(db, 'artifacts', appId, 'public', 'data', 'calls');
-                const callsQ = query(callsCol, where('callerId', '==', currentUser.uid), limit(15));
+                const callsQ = query(callsCol, where('callerId', '==', currentUser.uid), limit(10));
                 const callsSnap = await getDocs(callsQ);
                 const oldCalls = callsSnap.docs.filter(callDoc => (callDoc.data().createdAt || 0) < now - 3600000);
                 for (const callDoc of oldCalls) {
-                    await deleteCallCandidates(callDoc.id);
-                    await deleteDoc(callDoc.ref).catch(() => {});
+                    if (await deleteCallCandidates(callDoc.id)) {
+                        await deleteDoc(callDoc.ref).catch(() => {});
+                    }
+                }
+                const receivedCallsQ = query(callsCol, where('calleeId', '==', currentUser.uid), limit(10));
+                const receivedCallsSnap = await getDocs(receivedCallsQ);
+                const oldReceivedCalls = receivedCallsSnap.docs.filter(
+                    callDoc => (callDoc.data().createdAt || 0) < now - 3600000
+                );
+                for (const callDoc of oldReceivedCalls) {
+                    if (await deleteCallCandidates(callDoc.id)) {
+                        await deleteDoc(callDoc.ref).catch(() => {});
+                    }
                 }
             } catch (e) {
                 console.error('Call garbage collection error:', e);
@@ -1408,33 +1450,46 @@
         }
 
         async function deleteCallCandidates(callId) {
-            if (!useFirebase || !callId) return;
+            if (!useFirebase || !callId) return false;
             try {
                 const callRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
                 for (const candidateCollection of ['offerCandidates', 'answerCandidates']) {
-                    const candidates = await getDocs(collection(callRef, candidateCollection));
-                    await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref).catch(() => {})));
+                    let candidates;
+                    do {
+                        candidates = await getDocs(query(collection(callRef, candidateCollection), limit(10)));
+                        await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref)));
+                    } while (candidates.size === 10);
                 }
+                return true;
             } catch (err) {
                 console.error('Call candidate cleanup error:', err);
+                return false;
             }
         }
 
-        async function updateMyPresence(isOnline = true) {
+        async function updateMyPresence(isOnline = true, force = false) {
             if (!useFirebase || !currentUser) return;
+            const activity = rtcState.pc
+                ? 'in_call'
+                : state.status === 'connected' || state.status === 'friend_chat'
+                    ? 'in_chat'
+                    : 'available';
+            const signature = JSON.stringify([isOnline, state.alias, activity]);
+            if (!force && (signature === lastPresenceSignature || presenceWritesInFlight.has(signature))) return;
+            if (presenceWritesInFlight.has(signature)) return;
+            presenceWritesInFlight.add(signature);
             try {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'user_presence', currentUser.uid), {
                     online: isOnline,
                     lastSeen: Date.now(),
                     alias: state.alias,
-                    activity: rtcState.pc
-                        ? 'in_call'
-                        : state.status === 'connected' || state.status === 'friend_chat'
-                            ? 'in_chat'
-                            : 'available'
+                    activity
                 }, { merge: true });
+                lastPresenceSignature = signature;
             } catch (e) {
                 console.error('Presence update error:', e);
+            } finally {
+                presenceWritesInFlight.delete(signature);
             }
         }
 
@@ -1489,27 +1544,64 @@
                 snap.forEach(d => {
                     const data = d.data();
                     if (data.senderId !== currentUser.uid) {
-                        updateDoc(d.ref, { seen: true, seenAt: Date.now() }).catch(() => {});
+                        markMessageSeen(d.ref, roomId, d.id);
                     }
                 });
-            } catch (e) {}
+            } catch (e) {
+                console.warn('Unread message update failed:', e);
+            }
+        }
+
+        function markMessageSeen(messageRef, roomId, messageId) {
+            const key = `${roomId}:${messageId}`;
+            if (seenMessageIds.has(key)) return Promise.resolve();
+            seenMessageIds.add(key);
+            return updateDoc(messageRef, { seen: true, seenAt: Date.now() }).catch(error => {
+                seenMessageIds.delete(key);
+                console.warn('Message seen update failed:', error);
+            });
+        }
+
+        function deleteMessageOnce(messageRef, roomId) {
+            const key = `${roomId}:${messageRef.id}`;
+            if (deletedMessageIds.has(key)) return Promise.resolve();
+            deletedMessageIds.add(key);
+            return deleteDoc(messageRef).catch(error => {
+                deletedMessageIds.delete(key);
+                console.warn('Message cleanup failed:', error);
+            });
         }
 
         function startPresenceTracking() {
-            updateMyPresence(true);
-            clearInterval(state.presenceHeartbeat);
-            state.presenceHeartbeat = setInterval(() => {
-                if (!document.hidden) {
-                    updateMyPresence(true);
-                }
-            }, 75000);
+            const startHeartbeat = () => {
+                clearInterval(state.presenceHeartbeat);
+                state.presenceHeartbeat = setInterval(() => {
+                    if (!document.hidden) updateMyPresence(true, true);
+                }, PRESENCE_HEARTBEAT_MS);
+            };
 
             document.addEventListener('visibilitychange', () => {
-                updateMyPresence(!document.hidden);
+                if (document.hidden) {
+                    if (hiddenSince === null) hiddenSince = Date.now();
+                    clearInterval(state.presenceHeartbeat);
+                    state.presenceHeartbeat = null;
+                    return;
+                }
+                const wasAwayLongEnough = hiddenSince !== null && Date.now() - hiddenSince > 60000;
+                hiddenSince = null;
+                if (wasAwayLongEnough) updateMyPresence(true, true);
+                startHeartbeat();
                 if (!document.hidden && state.roomId && (state.status === 'connected' || state.status === 'friend_chat')) {
                     markUnreadMessagesAsSeen(state.roomId);
                 }
             });
+
+            if (document.hidden) {
+                hiddenSince = Date.now();
+            } else {
+                updateMyPresence(true);
+                startHeartbeat();
+            }
 
             const handleUnload = () => {
                 updateMyPresence(false);
@@ -2115,24 +2207,26 @@
             }
         }
 
-        async function findAndClaimQueueCandidate(onlySharedMatches, searchToken) {
+        async function findAndClaimQueueCandidate(onlySharedMatches, searchToken, queueDocs = null) {
             if (!currentUser || state.status !== 'searching' || state.searchToken !== searchToken) return false;
             const uid = currentUser.uid;
             const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
-            const snap = await getDocs(query(queueCol, where('status', '==', 'waiting'), limit(100)));
             const now = Date.now();
+            const docs = queueDocs || (await getDocs(query(
+                queueCol,
+                where('createdAt', '>', now - QUEUE_FRESH_MS),
+                limit(100)
+            ))).docs;
             const candidates = [];
 
-            snap.forEach(d => {
+            docs.forEach(d => {
                 const data = d.data();
-                if (now - (data.createdAt || 0) >= QUEUE_FRESH_MS) {
-                    deleteDoc(d.ref).catch(() => {});
-                    return;
-                }
+                if (data.status !== 'waiting') return;
                 if (d.id === uid || state.blockedUserIds.has(d.id)) return;
                 const theirTags = Array.isArray(data.interests) ? data.interests : [];
                 const overlap = state.interests.filter(tag => theirTags.includes(tag)).length;
-                if (onlySharedMatches && state.interests.length && overlap === 0 && data.matchAny !== true) return;
+                const theirSearchBroadened = now - (data.createdAt || 0) >= 10000;
+                if (onlySharedMatches && state.interests.length && overlap === 0 && !theirSearchBroadened) return;
                 candidates.push({ id: d.id, overlap, ...data });
             });
             candidates.sort((a, b) => b.overlap - a.overlap || (a.createdAt || 0) - (b.createdAt || 0));
@@ -2193,6 +2287,7 @@
                     });
 
                 } catch (txErr) {
+                    if (await handleMatchmakingFirestoreError(txErr, searchToken)) return false;
                     console.warn('Could not claim matchmaking candidate:', txErr);
                     document.getElementById('searching-subtext').textContent =
                         `Match error: ${txErr.code || txErr.message || 'retrying'}`;
@@ -2206,6 +2301,19 @@
             return false;
         }
 
+        let lastQuotaHandledSearchToken = null;
+
+        async function handleMatchmakingFirestoreError(error, searchToken = state.searchToken) {
+            if (!error || error.code !== 'resource-exhausted') return false;
+            if (state.status !== 'searching' || state.searchToken !== searchToken) return true;
+            if (lastQuotaHandledSearchToken === searchToken) return true;
+            lastQuotaHandledSearchToken = searchToken;
+            console.error('Matchmaking Firestore quota exhausted:', error);
+            await leaveToLobby();
+            showToast(MATCHMAKING_QUOTA_ERROR);
+            return true;
+        }
+
         async function startFirebaseMatchmaking(searchToken) {
             if (!currentUser) return;
             const uid = currentUser.uid;
@@ -2216,14 +2324,17 @@
                     alias: state.alias,
                     interests: state.interests,
                     status: 'waiting',
-                    matchAny: false,
                     roomId: null,
                     createdAt: Date.now()
                 });
                 document.getElementById('searching-subtext').textContent =
                     'In queue • Searching for online users...';
                 if (state.status !== 'searching' || state.searchToken !== searchToken) {
-                    deleteDoc(myQueueRef).catch(() => {});
+                    deleteDoc(myQueueRef).catch(async error => {
+                        if (!await handleMatchmakingFirestoreError(error, searchToken)) {
+                            console.warn('Cancelled queue cleanup failed:', error);
+                        }
+                    });
                     return;
                 }
 
@@ -2231,65 +2342,108 @@
                 state.unsubRoom = onSnapshot(myQueueRef, async (docSnap) => {
                     if (!docSnap.exists() || state.status !== 'searching'
                         || state.searchToken !== searchToken || matchHandled) return;
-                    const data = docSnap.data();
-                    if (data.status === 'matched' && data.roomId) {
-                        matchHandled = true;
-                        clearInterval(state.queueHeartbeat);
-                        clearInterval(state.matchRetryTimer);
-                        state.matchRetryTimer = null;
-                        clearTimeout(state.interestFallbackTimer);
-                        if (data.partnerUid) {
-                            await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
-                            await enterConnectedRoom(
-                                data.roomId,
-                                data.partnerUid,
-                                data.partnerName || 'Stranger',
-                                data.partnerInterests || []
-                            );
-                            return;
-                        }
-                        const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
-                        if (!rSnap.exists() || rSnap.data().active === false) {
-                            if (state.status === 'searching' && state.searchToken === searchToken) {
-                                matchHandled = false;
-                                await beginSearch();
+                    try {
+                        const data = docSnap.data();
+                        if (data.status === 'matched' && data.roomId) {
+                            matchHandled = true;
+                            clearTimeout(state.interestFallbackTimer);
+                            if (data.partnerUid) {
+                                try {
+                                    await deleteDoc(myQueueRef);
+                                } catch (error) {
+                                    if (await handleMatchmakingFirestoreError(error, searchToken)) return;
+                                    console.warn('Matched queue cleanup failed:', error);
+                                }
+                                await enterConnectedRoom(
+                                    data.roomId,
+                                    data.partnerUid,
+                                    data.partnerName || 'Stranger',
+                                    data.partnerInterests || []
+                                );
+                                return;
                             }
-                            return;
+                            const rSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', data.roomId));
+                            if (!rSnap.exists() || rSnap.data().active === false) {
+                                if (state.status === 'searching' && state.searchToken === searchToken) {
+                                    matchHandled = false;
+                                    await beginSearch();
+                                }
+                                return;
+                            }
+                            const rData = rSnap.data();
+                            const partnerId = (rData.users || []).find(id => id !== uid);
+                            const pName = (rData.aliases && rData.aliases[partnerId]) || 'Stranger';
+                            const pTags = (rData.interests && rData.interests[partnerId]) || [];
+                            try {
+                                await deleteDoc(myQueueRef);
+                            } catch (error) {
+                                if (await handleMatchmakingFirestoreError(error, searchToken)) return;
+                                console.warn('Matched queue cleanup failed:', error);
+                            }
+                            await enterConnectedRoom(data.roomId, partnerId, pName, pTags);
                         }
-                        const rData = rSnap.data();
-                        const partnerId = (rData.users || []).find(id => id !== uid);
-                        const pName = (rData.aliases && rData.aliases[partnerId]) || 'Stranger';
-                        const pTags = (rData.interests && rData.interests[partnerId]) || [];
-                        await deleteDoc(myQueueRef).catch(error => console.warn('Matched queue cleanup failed:', error));
-                        await enterConnectedRoom(data.roomId, partnerId, pName, pTags);
+                    } catch (error) {
+                        if (await handleMatchmakingFirestoreError(error, searchToken)) return;
+                        console.error('Matchmaking queue listener callback failed:', error);
                     }
                 }, (err) => {
                     console.error('Queue snapshot error:', err);
-                    document.getElementById('searching-subtext').textContent =
-                        'Queue listener error: ' + (err.code || err.message);
+                    if (err.code === 'resource-exhausted') {
+                        handleMatchmakingFirestoreError(err, searchToken);
+                    } else {
+                        document.getElementById('searching-subtext').textContent =
+                            'Queue listener error: ' + (err.code || err.message);
+                    }
                 });
 
-                if (await findAndClaimQueueCandidate(state.interests.length > 0, searchToken)) return;
-
-                clearInterval(state.queueHeartbeat);
-                state.queueHeartbeat = setInterval(() => {
-                    if (state.status === 'searching' && currentUser && state.searchToken === searchToken) {
-                        updateDoc(myQueueRef, { createdAt: Date.now() }).catch(error => console.warn('Queue heartbeat failed:', error));
-                    } else {
-                        clearInterval(state.queueHeartbeat);
-                    }
-                }, 15000);
-
-                clearInterval(state.matchRetryTimer);
-                state.matchRetryTimer = setInterval(async () => {
-                    if (state.status !== 'searching' || state.searchToken !== searchToken || matchHandled) {
-                        clearInterval(state.matchRetryTimer);
-                        state.matchRetryTimer = null;
+                let latestQueueDocs = null;
+                let pendingQueueDocs = null;
+                let candidateScanInProgress = false;
+                const processQueueSnapshot = async (queueDocs) => {
+                    latestQueueDocs = queueDocs;
+                    if (candidateScanInProgress) {
+                        pendingQueueDocs = queueDocs;
                         return;
                     }
-                    const strictInterests = state.interests.length > 0 && (Date.now() - state.searchStartedAt < 10000);
-                    await findAndClaimQueueCandidate(strictInterests, searchToken).catch(() => {});
-                }, 1500);
+                    candidateScanInProgress = true;
+                    let docsToScan = queueDocs;
+                    try {
+                        while (docsToScan && state.status === 'searching' && state.searchToken === searchToken && !matchHandled) {
+                            pendingQueueDocs = null;
+                            const strictInterests = state.interests.length > 0
+                                && (Date.now() - state.searchStartedAt < 10000);
+                            await findAndClaimQueueCandidate(strictInterests, searchToken, docsToScan);
+                            docsToScan = pendingQueueDocs;
+                        }
+                    } catch (error) {
+                        if (!await handleMatchmakingFirestoreError(error, searchToken)) {
+                            console.warn('Matchmaking queue scan failed:', error);
+                        }
+                    } finally {
+                        candidateScanInProgress = false;
+                    }
+                    if (pendingQueueDocs && state.status === 'searching' && state.searchToken === searchToken) {
+                        processQueueSnapshot(pendingQueueDocs);
+                    }
+                };
+
+                const queueCol = collection(db, 'artifacts', appId, 'public', 'data', 'match_queue');
+                const candidatesQuery = query(
+                    queueCol,
+                    where('createdAt', '>', Date.now() - QUEUE_FRESH_MS),
+                    limit(100)
+                );
+                state.unsubQueueCandidates = onSnapshot(candidatesQuery, (queueSnap) => {
+                    processQueueSnapshot(queueSnap.docs);
+                }, (error) => {
+                    console.error('Matchmaking candidate listener error:', error);
+                    if (error.code === 'resource-exhausted') {
+                        handleMatchmakingFirestoreError(error, searchToken);
+                    } else {
+                        document.getElementById('searching-subtext').textContent =
+                            'Queue listener error: ' + (error.code || error.message);
+                    }
+                });
 
                 if (state.interests.length) {
                     const remainingSearchTime = Math.max(0, 10000 - (Date.now() - state.searchStartedAt));
@@ -2297,16 +2451,11 @@
                         if (state.status !== 'searching' || state.searchToken !== searchToken || matchHandled) return;
                         document.getElementById('searching-subtext').textContent =
                             'No exact interest match online right now — connecting you with any available stranger...';
-                        try {
-                            await updateDoc(myQueueRef, { matchAny: true });
-                            await findAndClaimQueueCandidate(false, searchToken);
-                        } catch (error) {
-                            console.error('Interest fallback matchmaking error:', error);
-                            showToast('Could not broaden the match search. Please retry.');
-                        }
+                        if (latestQueueDocs) processQueueSnapshot(latestQueueDocs);
                     }, remainingSearchTime);
                 }
             } catch (e) {
+                if (await handleMatchmakingFirestoreError(e, searchToken)) return;
                 console.error('Matchmaking error:', e);
                 showToast('Matchmaking could not start. Please check your connection and try again.');
                 await leaveToLobby();
@@ -2316,15 +2465,20 @@
         async function enterConnectedRoom(roomId, partnerUid, partnerName, partnerInterests = []) {
             if (state.status !== 'searching') return;
             if (state.blockedUserIds.has(partnerUid)) {
-                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid))
-                    .catch(error => console.warn('Blocked queue cleanup failed:', error));
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'match_queue', currentUser.uid));
+                } catch (error) {
+                    if (await handleMatchmakingFirestoreError(error, state.searchToken)) return;
+                    console.warn('Blocked queue cleanup failed:', error);
+                }
                 await beginSearch();
                 return;
             }
             clearTimeout(state.interestFallbackTimer);
-            clearInterval(state.queueHeartbeat);
-            clearInterval(state.matchRetryTimer);
-            state.matchRetryTimer = null;
+            if (state.unsubQueueCandidates) {
+                state.unsubQueueCandidates();
+                state.unsubQueueCandidates = null;
+            }
             if (state.unsubRoom) {
                 state.unsubRoom();
                 state.unsubRoom = null;
@@ -2433,19 +2587,19 @@
                     }
                 });
 
-                expiredRefs.forEach(ref => deleteDoc(ref).catch(() => {}));
+                expiredRefs.forEach(ref => deleteMessageOnce(ref, roomId));
                 validMsgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
 
                 if (validMsgs.length > MAX_ROOM_MESSAGES) {
                     const excess = validMsgs.splice(0, validMsgs.length - MAX_ROOM_MESSAGES);
-                    excess.forEach(m => deleteDoc(m.ref).catch(() => {}));
+                    excess.forEach(m => deleteMessageOnce(m.ref, roomId));
                 }
 
                 validMsgs.forEach(m => {
                     const isMe = currentUser && m.senderId === currentUser.uid;
 
                     if (!isMe && !m.seen && !document.hidden) {
-                        updateDoc(m.ref, { seen: true, seenAt: Date.now() }).catch(() => {});
+                        markMessageSeen(m.ref, roomId, m.id);
                     }
 
                     if (!state.renderedMsgIds.has(m.id)) {
@@ -2710,7 +2864,12 @@
                     const data = d.data();
                     if (data.status === 'ringing' && (now - (data.createdAt || 0) < 45000)) {
                         if (rtcState.pc) {
-                            updateDoc(d.ref, { status: 'busy' }).catch(error => console.error('Busy call update failed:', error));
+                            if (!busyCallUpdatesInFlight.has(d.id)) {
+                                busyCallUpdatesInFlight.add(d.id);
+                                updateDoc(d.ref, { status: 'busy' })
+                                    .catch(error => console.error('Busy call update failed:', error))
+                                    .finally(() => busyCallUpdatesInFlight.delete(d.id));
+                            }
                             return;
                         }
                         if (!activeRinging || (data.createdAt || 0) > (activeRinging.createdAt || 0)) {
@@ -3207,10 +3366,11 @@
         function cleanupSession(cleanupFriendListeners = false) {
             clearMyTypingFlag();
             resetPartnerTypingSources();
-            clearInterval(state.queueHeartbeat);
-            clearInterval(state.matchRetryTimer);
-            state.matchRetryTimer = null;
             clearTimeout(state.interestFallbackTimer);
+            if (state.unsubQueueCandidates) {
+                state.unsubQueueCandidates();
+                state.unsubQueueCandidates = null;
+            }
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
             if (state.unsubPartnerPresence) { state.unsubPartnerPresence(); state.unsubPartnerPresence = null; }
