@@ -858,6 +858,7 @@
             unsubPartnerPresence: null,
             unsubQueueCandidates: null,
             presenceHeartbeat: null,
+            presenceTrackingStarted: false,
             interestFallbackTimer: null
         };
 
@@ -990,6 +991,7 @@
                 currentUser = res.user;
                 useFirebase = Boolean(currentUser);
                 updateAuthCornerUI();
+                startPresenceTracking();
                 closeAuthPopover();
                 showToast('Friends saved to your Google account!');
             } catch (error) {
@@ -1453,12 +1455,17 @@
             if (!useFirebase || !callId) return false;
             try {
                 const callRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
+                let batchCount = 0;
                 for (const candidateCollection of ['offerCandidates', 'answerCandidates']) {
-                    let candidates;
-                    do {
-                        candidates = await getDocs(query(collection(callRef, candidateCollection), limit(10)));
-                        await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref)));
-                    } while (candidates.size === 10);
+                    while (batchCount < 5) {
+                        const candidates = await getDocs(query(collection(callRef, candidateCollection), limit(10)));
+                        if (candidates.empty) break;
+                        batchCount++;
+                        await Promise.all(candidates.docs.map(candidate => deleteDoc(candidate.ref).catch(error => {
+                            if (error.code !== 'not-found') throw error;
+                        })));
+                        if (candidates.size < 10) break;
+                    }
                 }
                 return true;
             } catch (err) {
@@ -1567,12 +1574,16 @@
             if (deletedMessageIds.has(key)) return Promise.resolve();
             deletedMessageIds.add(key);
             return deleteDoc(messageRef).catch(error => {
-                deletedMessageIds.delete(key);
-                console.warn('Message cleanup failed:', error);
+                if (error.code !== 'not-found') {
+                    deletedMessageIds.delete(key);
+                    console.warn('Message cleanup failed:', error);
+                }
             });
         }
 
         function startPresenceTracking() {
+            if (!useFirebase || !currentUser || state.presenceTrackingStarted) return;
+            state.presenceTrackingStarted = true;
             const startHeartbeat = () => {
                 clearInterval(state.presenceHeartbeat);
                 state.presenceHeartbeat = setInterval(() => {
@@ -1623,6 +1634,10 @@
             };
             window.addEventListener('beforeunload', handleUnload);
             window.addEventListener('pagehide', handleUnload);
+        }
+
+        function scheduleBackgroundGarbageCollector() {
+            setTimeout(runBackgroundGarbageCollector, 1500);
         }
 
         function listenToFriendsPresence(friendUids) {
@@ -1706,10 +1721,12 @@
                 updateAuthCornerUI();
 
                 if (useFirebase && currentUser) {
-                    startPresenceTracking();
+                    if (Array.isArray(currentUser.providerData)
+                        && currentUser.providerData.some(provider => provider.providerId === 'google.com')) {
+                        startPresenceTracking();
+                    }
                     listenToMyFriends();
                     listenToIncomingCalls();
-                    setTimeout(runBackgroundGarbageCollector, 3000);
                 }
             } catch (err) {
                 console.warn('Firebase init warning:', err);
@@ -1719,6 +1736,10 @@
         const bootPromise = boot();
 
         function listenToMyFriends() {
+            if (state.unsubFriends) {
+                state.unsubFriends();
+                state.unsubFriends = null;
+            }
             const friendsCol = collection(db, 'artifacts', appId, 'public', 'data', 'user_friends', currentUser.uid, 'list');
             state.unsubFriends = onSnapshot(friendsCol, async (snap) => {
                 const map = {};
@@ -1726,6 +1747,7 @@
                     map[d.id] = { uid: d.id, ...d.data() };
                 });
                 state.friendsMap = map;
+                if (Object.keys(map).length > 0) startPresenceTracking();
                 const friendUids = new Set(Object.keys(map));
                 Object.keys(state.unsubFriendUnread).forEach(friendUid => {
                     if (!friendUids.has(friendUid)) {
@@ -1885,10 +1907,14 @@
             if (!useFirebase || !roomId) return;
             try {
                 const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId, 'messages');
-                const snap = await getDocs(msgsCol);
-                const deletes = [];
-                snap.forEach(d => deletes.push(deleteDoc(d.ref).catch(() => {})));
-                await Promise.all(deletes);
+                for (let batch = 0; batch < 2; batch++) {
+                    const snap = await getDocs(query(msgsCol, limit(50)));
+                    if (snap.empty) break;
+                    await Promise.all(snap.docs.map(d => deleteDoc(d.ref).catch(error => {
+                        if (error.code !== 'not-found') throw error;
+                    })));
+                    if (snap.size < 50) break;
+                }
             } catch (error) {
                 console.error('Room message cleanup failed:', error);
             }
@@ -1996,6 +2022,7 @@
 
         window.handleAddFriendClick = async () => {
             if (!useFirebase || !currentUser || !state.roomId || !state.partnerUid) return;
+            startPresenceTracking();
             const addText = document.getElementById('add-friend-text');
             const addBtn = document.getElementById('add-friend-btn');
             addText.textContent = 'Sent...';
@@ -2022,6 +2049,7 @@
 
         window.acceptFriendRequest = async () => {
             if (!useFirebase || !currentUser || !state.roomId || !state.partnerUid) return;
+            startPresenceTracking();
             document.getElementById('friend-request-banner').classList.add('hidden');
             try {
                 const now = Date.now();
@@ -2070,6 +2098,7 @@
 
             const friend = state.friendsMap[friendUid];
             if (!friend) return;
+            startPresenceTracking();
 
             const rawAlias = document.getElementById('alias-input').value.trim();
             if (rawAlias) {
@@ -2131,6 +2160,7 @@
             }, (err) => console.error(err));
 
             subscribeToMessages(fRoomId);
+            scheduleBackgroundGarbageCollector();
         };
 
         window.startMatching = async () => {
@@ -2162,6 +2192,8 @@
                 return;
             }
 
+            startPresenceTracking();
+            scheduleBackgroundGarbageCollector();
             updateMyPresence(true);
             beginSearch();
         };
@@ -2571,28 +2603,37 @@
         }
 
         function subscribeToMessages(roomId) {
+            if (state.unsubMessages) {
+                state.unsubMessages();
+                state.unsubMessages = null;
+            }
             const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId, 'messages');
             state.unsubMessages = onSnapshot(msgsCol, (snap) => {
                 const now = Date.now();
                 const validMsgs = [];
-                const expiredRefs = [];
+                const expiredMessages = [];
+                const ownsMessageCleanup = message => message.senderId
+                    ? message.senderId === currentUser.uid
+                    : currentUser.uid < state.partnerUid;
 
                 snap.forEach(d => {
                     const data = d.data();
                     const age = now - (data.timestamp || 0);
                     if (age > MESSAGE_TTL_MS) {
-                        expiredRefs.push(d.ref);
+                        expiredMessages.push({ ref: d.ref, senderId: data.senderId });
                     } else {
                         validMsgs.push({ id: d.id, ref: d.ref, ...data });
                     }
                 });
 
-                expiredRefs.forEach(ref => deleteMessageOnce(ref, roomId));
+                expiredMessages
+                    .filter(ownsMessageCleanup)
+                    .forEach(message => deleteMessageOnce(message.ref, roomId));
                 validMsgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
 
                 if (validMsgs.length > MAX_ROOM_MESSAGES) {
                     const excess = validMsgs.splice(0, validMsgs.length - MAX_ROOM_MESSAGES);
-                    excess.forEach(m => deleteMessageOnce(m.ref, roomId));
+                    excess.filter(ownsMessageCleanup).forEach(m => deleteMessageOnce(m.ref, roomId));
                 }
 
                 validMsgs.forEach(m => {
@@ -2853,6 +2894,10 @@
 
         // Single-field Firestore query (no composite index required!)
         function listenToIncomingCalls() {
+            if (state.unsubIncomingCalls) {
+                state.unsubIncomingCalls();
+                state.unsubIncomingCalls = null;
+            }
             const callsCol = collection(db, 'artifacts', appId, 'public', 'data', 'calls');
             const q = query(callsCol, where('calleeId', '==', currentUser.uid));
 
@@ -2917,6 +2962,7 @@
             }
             if (rtcState.pc) return;
 
+            startPresenceTracking();
             const attemptId = ++rtcState.activeAttemptId;
             rtcState.callType = type;
             rtcState.connected = false;
@@ -3045,6 +3091,7 @@
             rtcState.lastRungCallId = null;
             if (!callData || !useFirebase || rtcState.pc) return;
 
+            startPresenceTracking();
             const attemptId = ++rtcState.activeAttemptId;
             rtcState.callId = callData.id;
             rtcState.callType = callData.callType || 'video';
