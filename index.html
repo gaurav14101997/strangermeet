@@ -93,6 +93,37 @@
         .safe-bottom {
             padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
         }
+        .message-wrapper {
+            position: relative;
+        }
+        .message-actions {
+            position: absolute;
+            top: -0.25rem;
+            right: 0.25rem;
+            z-index: 1;
+            display: flex;
+            gap: 0.25rem;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(2px);
+            transition: opacity 120ms ease, transform 120ms ease;
+        }
+        .message-wrapper:hover .message-actions,
+        .message-wrapper.actions-open .message-actions {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+        @media (hover: none) {
+            .message-wrapper:hover .message-actions {
+                opacity: 0;
+                pointer-events: none;
+            }
+            .message-wrapper.actions-open .message-actions {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
         @media (max-width: 399px) {
             #header-brand {
                 gap: 0.25rem;
@@ -454,6 +485,14 @@
                                 <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
                                 <span class="typing-dot w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
                             </span>
+                        </div>
+                        <div>
+                            <div id="editing-message-banner" class="hidden flex items-center justify-between gap-2 mb-1 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-xs text-blue-700 dark:text-blue-200">
+                                <span>Editing message</span>
+                                <button type="button" onclick="cancelMessageEdit()" aria-label="Cancel editing" title="Cancel editing" class="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
                         </div>
                         <form onsubmit="handleSendMessage(event)" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                             <input type="text" id="message-input" maxlength="1000" disabled autocomplete="off" placeholder="Type a message..."
@@ -923,6 +962,8 @@
         const seenMessageIds = new Set();
         const deletedMessageIds = new Set();
         const busyCallUpdatesInFlight = new Set();
+        const messageDataById = new Map();
+        let editingMessage = null;
         const TYPING_STATUS_TTL_MS = 5000;
         const partnerTypingSources = { firebase: false, dataChannel: false };
         const partnerTypingTimers = { firebase: null, dataChannel: null };
@@ -1082,6 +1123,7 @@
         function handleMessageTyping() {
             if (!currentUser || !state.roomId) return;
             if (state.status !== 'connected' && state.status !== 'friend_chat') return;
+            if (editingMessage) return;
 
             clearTimeout(typingClearTimer);
             typingClearTimer = null;
@@ -1579,6 +1621,114 @@
                     console.warn('Message cleanup failed:', error);
                 }
             });
+        }
+
+        function messageKey(roomId, msgId) {
+            return `${roomId}:${msgId}`;
+        }
+
+        function isUserMessage(message) {
+            return Boolean(currentUser && message
+                && message.senderId === currentUser.uid
+                && message.type !== 'system'
+                && message.type !== 'info'
+                && message.isSystem !== true);
+        }
+
+        function isEditableTextMessage(message) {
+            return isUserMessage(message)
+                && typeof message.text === 'string'
+                && !message.imageData
+                && !message.fileData
+                && !message.callData
+                && (!message.type || message.type === 'text');
+        }
+
+        function closeMessageActions() {
+            document.querySelectorAll('.message-wrapper.actions-open').forEach(wrapper => {
+                wrapper.classList.remove('actions-open');
+            });
+        }
+
+        function resetMessageEdit(clearInput = true) {
+            editingMessage = null;
+            document.getElementById('editing-message-banner').classList.add('hidden');
+            document.getElementById('editing-message-banner').classList.remove('flex');
+            document.getElementById('send-btn').textContent = 'Send';
+            if (clearInput) messageInputEl.value = '';
+            closeMessageActions();
+        }
+
+        window.cancelMessageEdit = () => resetMessageEdit();
+
+        function startEditingMessage(roomId, msgId) {
+            const message = messageDataById.get(messageKey(roomId, msgId));
+            if (roomId !== state.roomId || !isEditableTextMessage(message)) return;
+            editingMessage = { roomId, msgId };
+            messageInputEl.value = message.text;
+            const banner = document.getElementById('editing-message-banner');
+            banner.classList.remove('hidden');
+            banner.classList.add('flex');
+            document.getElementById('send-btn').textContent = 'Save';
+            closeMessageActions();
+            messageInputEl.focus();
+        }
+
+        async function deleteMyMessage(roomId, msgId) {
+            const key = messageKey(roomId, msgId);
+            const message = messageDataById.get(key);
+            if (roomId !== state.roomId || !isUserMessage(message) || deletedMessageIds.has(key)) return;
+            deletedMessageIds.add(key);
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId, 'messages', msgId));
+            } catch (error) {
+                const code = error && error.code ? error.code.replace(/^firestore\//, '') : '';
+                if (code === 'not-found') return;
+                deletedMessageIds.delete(key);
+                if (code === 'resource-exhausted' || code === 'permission-denied') {
+                    showToast('Could not delete message. Please try again.');
+                } else {
+                    console.error('Message deletion failed:', error);
+                    showToast('Could not delete message. Please try again.');
+                }
+            }
+        }
+
+        async function editMyMessage(roomId, msgId, newText) {
+            const key = messageKey(roomId, msgId);
+            const message = messageDataById.get(key);
+            if (roomId !== state.roomId || !isEditableTextMessage(message)) return false;
+            const text = String(newText).trim().slice(0, 1000);
+            if (!text) {
+                showToast("Message can't be empty");
+                return false;
+            }
+            if (text === message.text) {
+                resetMessageEdit();
+                return true;
+            }
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId, 'messages', msgId), {
+                    text,
+                    edited: true,
+                    editedAt: Date.now()
+                });
+                resetMessageEdit();
+                return true;
+            } catch (error) {
+                const code = error && error.code ? error.code.replace(/^firestore\//, '') : '';
+                if (code === 'not-found') {
+                    showToast('This message is no longer available');
+                    resetMessageEdit();
+                } else if (code === 'resource-exhausted' || code === 'permission-denied') {
+                    showToast('Could not edit message. Please try again.');
+                } else {
+                    console.error('Message edit failed:', error);
+                    showToast('Could not edit message. Please try again.');
+                }
+                return false;
+            }
         }
 
         function startPresenceTracking() {
@@ -2612,6 +2762,33 @@
                 const now = Date.now();
                 const validMsgs = [];
                 const expiredMessages = [];
+                snap.docChanges().forEach(change => {
+                    const msgId = change.doc.id;
+                    if (change.type === 'removed') {
+                        const bubble = findMessageBubble(msgId);
+                        if (bubble) bubble.closest('.message-wrapper').remove();
+                        state.renderedMsgIds.delete(msgId);
+                        messageDataById.delete(messageKey(roomId, msgId));
+                        if (editingMessage && editingMessage.roomId === roomId && editingMessage.msgId === msgId) {
+                            resetMessageEdit();
+                        }
+                        return;
+                    }
+
+                    if (change.type === 'modified') {
+                        const data = change.doc.data();
+                        messageDataById.set(messageKey(roomId, msgId), data);
+                        const bubble = findMessageBubble(msgId);
+                        const textElement = bubble && bubble.querySelector('[data-message-text]');
+                        if (textElement && typeof data.text === 'string'
+                            && !data.imageData && !data.fileData && !data.callData) {
+                            textElement.textContent = data.text;
+                            textElement.classList.toggle('hidden', data.text.length === 0);
+                            setMessageEditedLabel(bubble, Boolean(data.edited));
+                        }
+                    }
+                });
+
                 const ownsMessageCleanup = message => message.senderId
                     ? message.senderId === currentUser.uid
                     : currentUser.uid < state.partnerUid;
@@ -2638,6 +2815,7 @@
 
                 validMsgs.forEach(m => {
                     const isMe = currentUser && m.senderId === currentUser.uid;
+                    messageDataById.set(messageKey(roomId, m.id), m);
 
                     if (!isMe && !m.seen && !document.hidden) {
                         markMessageSeen(m.ref, roomId, m.id);
@@ -2645,7 +2823,15 @@
 
                     if (!state.renderedMsgIds.has(m.id)) {
                         state.renderedMsgIds.add(m.id);
-                        appendMessageBubble(m.id, m.text || '', isMe, m.timestamp, m.imageData || null, Boolean(m.seen));
+                        appendMessageBubble(
+                            m.id,
+                            m.text || '',
+                            isMe,
+                            m.timestamp,
+                            m.imageData || null,
+                            Boolean(m.seen),
+                            Boolean(m.edited)
+                        );
                         if (!isMe) playChime('msg');
                     } else if (isMe) {
                         const statusEl = document.getElementById(`msg-status-${m.id}`);
@@ -2661,12 +2847,21 @@
         window.handleSendMessage = async (e) => {
             if (e) e.preventDefault();
             const input = document.getElementById('message-input');
+            if (editingMessage) {
+                const saved = await editMyMessage(editingMessage.roomId, editingMessage.msgId, input.value);
+                if (saved) {
+                    input.value = '';
+                    document.getElementById('icebreakers-bar').classList.add('hidden');
+                }
+                return;
+            }
             const text = input.value.trim().slice(0, 1000);
             if (!text || (state.status !== 'connected' && state.status !== 'friend_chat')) return;
             const now = Date.now();
             if (now - lastMessageSentAt < 400) return;
             lastMessageSentAt = now;
 
+            closeMessageActions();
             input.value = '';
             document.getElementById('icebreakers-bar').classList.add('hidden');
             await dispatchMessage(text, null);
@@ -2679,12 +2874,16 @@
             const now = Date.now();
             if (now - lastMessageSentAt < 400) return;
             lastMessageSentAt = now;
+            if (editingMessage) resetMessageEdit();
+            closeMessageActions();
             document.getElementById('icebreakers-bar').classList.add('hidden');
             await dispatchMessage(message, null);
         };
 
         window.triggerPhotoPicker = () => {
             if (state.status !== 'connected' && state.status !== 'friend_chat') return;
+            if (editingMessage) resetMessageEdit();
+            closeMessageActions();
             document.getElementById('photo-input').click();
         };
 
@@ -2731,6 +2930,7 @@
                         return;
                     }
 
+                    closeMessageActions();
                     document.getElementById('icebreakers-bar').classList.add('hidden');
                     await dispatchMessage('', compressedDataUrl);
                 };
@@ -2770,16 +2970,47 @@
             stream.scrollTop = stream.scrollHeight;
         }
 
-        function appendMessageBubble(msgId, text, isMe, timestamp, imageData = null, isSeen = false) {
+        function findMessageBubble(msgId) {
+            return Array.from(document.querySelectorAll('[data-msg-id]'))
+                .find(element => element.getAttribute('data-msg-id') === msgId) || null;
+        }
+
+        function setMessageEditedLabel(bubble, edited) {
+            if (!bubble) return;
+            const metaRow = bubble.querySelector('[data-message-meta]');
+            if (!metaRow) return;
+            let label = metaRow.querySelector('[data-edited-label]');
+            if (!edited) {
+                if (label) label.remove();
+                return;
+            }
+            if (!label) {
+                label = document.createElement('span');
+                label.dataset.editedLabel = 'true';
+                label.className = bubble.dataset.ownMessage
+                    ? 'text-blue-100/70 font-normal'
+                    : 'text-gray-400 dark:text-gray-500 font-normal';
+                label.textContent = '(edited)';
+                metaRow.insertBefore(label, metaRow.children[1] || null);
+            }
+        }
+
+        document.addEventListener('click', event => {
+            if (!event.target.closest('.message-wrapper[data-own-message]')) closeMessageActions();
+        });
+
+        function appendMessageBubble(msgId, text, isMe, timestamp, imageData = null, isSeen = false, isEdited = false) {
             const stream = document.getElementById('messages-stream');
             const wrapper = document.createElement('div');
-            wrapper.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+            wrapper.className = `message-wrapper flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
 
             const senderLabel = document.createElement('span');
             senderLabel.className = 'text-[11px] font-medium text-gray-400 mb-0.5 px-1';
             senderLabel.textContent = isMe ? 'You' : state.partnerName;
 
             const bubble = document.createElement('div');
+            bubble.dataset.msgId = msgId;
+            if (isMe) bubble.dataset.ownMessage = 'true';
             bubble.className = isMe
                 ? 'max-w-[82%] sm:max-w-[70%] rounded-2xl rounded-br-sm px-3.5 py-2 bg-blue-600 text-white text-sm shadow-sm'
                 : 'max-w-[82%] sm:max-w-[70%] rounded-2xl rounded-bl-sm px-3.5 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 text-sm shadow-sm';
@@ -2815,15 +3046,16 @@
                 bubble.appendChild(photoContainer);
             }
 
-            if (text) {
-                const p = document.createElement('p');
-                p.className = hasValidImageData ? 'mt-1.5 break-words' : 'break-words';
-                p.textContent = text;
-                bubble.appendChild(p);
-            }
+            const textElement = document.createElement('p');
+            textElement.dataset.messageText = 'true';
+            textElement.className = hasValidImageData ? 'mt-1.5 break-words' : 'break-words';
+            textElement.textContent = text;
+            if (!text) textElement.classList.add('hidden');
+            bubble.appendChild(textElement);
 
             if (timestamp) {
                 const metaRow = document.createElement('div');
+                metaRow.dataset.messageMeta = 'true';
                 metaRow.className = isMe
                     ? 'flex items-center justify-end gap-1 text-[10px] text-blue-100/90 mt-1 select-none'
                     : 'block text-[10px] text-gray-400 dark:text-gray-500 text-right mt-1 select-none';
@@ -2841,11 +3073,58 @@
                 }
 
                 bubble.appendChild(metaRow);
+                if (isEdited) setMessageEditedLabel(bubble, true);
+            }
+
+            if (isMe) {
+                wrapper.dataset.ownMessage = 'true';
+                const actions = document.createElement('div');
+                actions.className = 'message-actions';
+                const makeActionButton = (icon, label, onClick) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.title = label;
+                    button.setAttribute('aria-label', label);
+                    button.className = 'p-1 rounded-full bg-white/95 dark:bg-gray-800/95 text-gray-500 dark:text-gray-300 shadow-sm hover:text-blue-600 dark:hover:text-blue-400';
+                    const iconElement = document.createElement('i');
+                    iconElement.dataset.lucide = icon;
+                    iconElement.className = 'w-3.5 h-3.5';
+                    button.appendChild(iconElement);
+                    button.addEventListener('click', event => {
+                        event.stopPropagation();
+                        onClick();
+                    });
+                    return button;
+                };
+                const message = messageDataById.get(messageKey(state.roomId, msgId));
+                if (isEditableTextMessage(message)) {
+                    actions.appendChild(makeActionButton('pencil', 'Edit message', () => {
+                        startEditingMessage(state.roomId, msgId);
+                    }));
+                }
+                actions.appendChild(makeActionButton('trash-2', 'Delete message', async () => {
+                    closeMessageActions();
+                    const confirmed = await showConfirmModal(
+                        'Delete message?',
+                        'This message will be removed for everyone.',
+                        'Delete',
+                        true
+                    );
+                    if (confirmed) await deleteMyMessage(state.roomId, msgId);
+                }));
+                wrapper.appendChild(actions);
+                bubble.addEventListener('click', event => {
+                    if (event.target.closest('button, img')) return;
+                    const wasOpen = wrapper.classList.contains('actions-open');
+                    closeMessageActions();
+                    if (!wasOpen) wrapper.classList.add('actions-open');
+                });
             }
 
             wrapper.appendChild(senderLabel);
             wrapper.appendChild(bubble);
             stream.appendChild(wrapper);
+            if (isMe) lucide.createIcons();
             stream.scrollTop = stream.scrollHeight;
         }
 
@@ -3421,6 +3700,8 @@
             if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
             if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
             if (state.unsubPartnerPresence) { state.unsubPartnerPresence(); state.unsubPartnerPresence = null; }
+            if (editingMessage) resetMessageEdit();
+            messageDataById.clear();
             if (cleanupFriendListeners) {
                 cleanupFriendUnreadListeners();
                 cleanupFriendPresenceListeners();
