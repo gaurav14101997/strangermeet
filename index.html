@@ -96,33 +96,74 @@
         .message-wrapper {
             position: relative;
         }
-        .message-actions {
-            position: absolute;
-            top: -0.25rem;
-            right: 0.25rem;
-            z-index: 1;
+        .message-bubble {
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .message-wrapper.menu-spotlight {
+            z-index: 81;
+        }
+        .message-action-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            background: rgba(15, 23, 42, 0.32);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+        .message-action-menu {
+            position: fixed;
+            z-index: 82;
+            min-width: 170px;
+            padding: 0.35rem;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 0.9rem;
+            background: white;
+            color: #1f2937;
+            box-shadow: 0 16px 38px rgba(15, 23, 42, 0.25);
+        }
+        .dark .message-action-menu {
+            background: #1f2937;
+            color: #f9fafb;
+        }
+        .message-action-menu button {
+            width: 100%;
             display: flex;
-            gap: 0.25rem;
-            opacity: 0;
-            pointer-events: none;
-            transform: translateY(2px);
-            transition: opacity 120ms ease, transform 120ms ease;
+            align-items: center;
+            gap: 0.7rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 0.6rem;
+            text-align: left;
+            font-size: 0.875rem;
         }
-        .message-wrapper:hover .message-actions,
-        .message-wrapper.actions-open .message-actions {
-            opacity: 1;
-            pointer-events: auto;
-            transform: translateY(0);
+        .message-action-menu button:hover,
+        .message-action-menu button:focus-visible {
+            background: rgba(148, 163, 184, 0.16);
+            outline: none;
         }
-        @media (hover: none) {
-            .message-wrapper:hover .message-actions {
-                opacity: 0;
-                pointer-events: none;
+        .message-action-menu .delete-action {
+            color: #dc2626;
+        }
+        @media (max-width: 540px) {
+            .message-action-menu.bottom-sheet {
+                left: 0.75rem !important;
+                right: 0.75rem !important;
+                bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+                top: auto !important;
+                width: auto;
+                border-radius: 1rem;
+                padding: 0.5rem;
             }
-            .message-wrapper.actions-open .message-actions {
-                opacity: 1;
-                pointer-events: auto;
+            .message-action-menu.bottom-sheet button {
+                min-height: 2.8rem;
             }
+        }
+        .voice-recording-dot {
+            animation: voicePulse 1s ease-in-out infinite;
+        }
+        @keyframes voicePulse {
+            50% { opacity: 0.35; transform: scale(0.82); }
         }
         @media (max-width: 399px) {
             #header-brand {
@@ -488,7 +529,10 @@
                         </div>
                         <div>
                             <div id="editing-message-banner" class="hidden flex items-center justify-between gap-2 mb-1 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-xs text-blue-700 dark:text-blue-200">
-                                <span>Editing message</span>
+                                <span class="min-w-0 flex items-center gap-1.5">
+                                    <span class="font-semibold flex-shrink-0">Editing message</span>
+                                    <span id="editing-message-preview" class="truncate opacity-75"></span>
+                                </span>
                                 <button type="button" onclick="cancelMessageEdit()" aria-label="Cancel editing" title="Cancel editing" class="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900">
                                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                                 </button>
@@ -497,10 +541,23 @@
                         <form onsubmit="handleSendMessage(event)" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                             <input type="text" id="message-input" maxlength="1000" disabled autocomplete="off" placeholder="Type a message..."
                                    class="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 text-base sm:text-sm bg-gray-100 dark:bg-gray-800 border border-transparent focus:border-blue-600 focus:bg-white dark:focus:bg-gray-900 rounded-xl focus:outline-none disabled:opacity-50">
-                            <button type="submit" id="send-btn" disabled class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors flex-shrink-0">
+                            <button type="button" id="mic-btn" onclick="startVoiceRecording()" disabled title="Record a voice note" aria-label="Record a voice note" class="hidden p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-blue-50 hover:text-blue-600 text-gray-600 dark:text-gray-300 disabled:opacity-40 transition-colors flex-shrink-0">
+                                <i data-lucide="mic" class="w-5 h-5"></i>
+                            </button>
+                            <button type="submit" id="send-btn" disabled class="hidden px-3.5 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm transition-colors flex-shrink-0">
                                 Send
                             </button>
                         </form>
+                        <div id="recording-bar" class="hidden items-center gap-2 min-w-0 px-2 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900">
+                            <span class="voice-recording-dot w-2.5 h-2.5 rounded-full bg-red-600 flex-shrink-0"></span>
+                            <span id="recording-timer" class="flex-1 min-w-0 text-xs font-medium text-red-700 dark:text-red-300">0:00 / 1:00</span>
+                            <button type="button" onclick="cancelVoiceRecording()" title="Cancel recording" aria-label="Cancel recording" class="p-2 rounded-lg text-gray-500 hover:bg-red-100 dark:hover:bg-red-900">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" id="recording-send-btn" onclick="sendVoiceRecording()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+                                Send
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -963,7 +1020,12 @@
         const deletedMessageIds = new Set();
         const busyCallUpdatesInFlight = new Set();
         const messageDataById = new Map();
+        const messageAudioById = new Map();
         let editingMessage = null;
+        let voiceRecording = null;
+        let messageHoldTimer = null;
+        let messageHoldPointer = null;
+        let activeMessageMenu = null;
         const TYPING_STATUS_TTL_MS = 5000;
         const partnerTypingSources = { firebase: false, dataChannel: false };
         const partnerTypingTimers = { firebase: null, dataChannel: null };
@@ -1120,7 +1182,21 @@
         // Live typing status
         const messageInputEl = document.getElementById('message-input');
 
+        function updateMessageInputMode() {
+            const hasText = Boolean(messageInputEl.value.trim());
+            const sendButton = document.getElementById('send-btn');
+            const micButton = document.getElementById('mic-btn');
+            const canSend = state.status === 'connected' || state.status === 'friend_chat';
+            const showSend = Boolean(editingMessage || hasText);
+            sendButton.classList.toggle('hidden', !showSend);
+            micButton.classList.toggle('hidden', showSend);
+            sendButton.disabled = !canSend;
+            micButton.disabled = !canSend || Boolean(editingMessage);
+            sendButton.textContent = editingMessage ? 'Save' : 'Send';
+        }
+
         function handleMessageTyping() {
+            updateMessageInputMode();
             if (!currentUser || !state.roomId) return;
             if (state.status !== 'connected' && state.status !== 'friend_chat') return;
             if (editingMessage) return;
@@ -1635,27 +1711,60 @@
                 && message.isSystem !== true);
         }
 
-        function isEditableTextMessage(message) {
-            return isUserMessage(message)
+        function isTextMessage(message) {
+            return Boolean(message
                 && typeof message.text === 'string'
                 && !message.imageData
+                && !message.audioData
                 && !message.fileData
                 && !message.callData
-                && (!message.type || message.type === 'text');
+                && (!message.type || message.type === 'text'));
+        }
+
+        function isEditableTextMessage(message) {
+            return isUserMessage(message) && isTextMessage(message);
+        }
+
+        function stopMessageAudio(msgId) {
+            const audio = messageAudioById.get(msgId);
+            if (audio) {
+                audio.pause();
+                audio.currentTime = 0;
+                messageAudioById.delete(msgId);
+            }
+        }
+
+        function stopAllMessageAudio() {
+            messageAudioById.forEach(audio => {
+                audio.pause();
+                audio.currentTime = 0;
+            });
+            messageAudioById.clear();
+        }
+
+        function stopMessageHold() {
+            clearTimeout(messageHoldTimer);
+            messageHoldTimer = null;
+            messageHoldPointer = null;
         }
 
         function closeMessageActions() {
-            document.querySelectorAll('.message-wrapper.actions-open').forEach(wrapper => {
-                wrapper.classList.remove('actions-open');
-            });
+            stopMessageHold();
+            if (activeMessageMenu) {
+                activeMessageMenu.wrapper.classList.remove('menu-spotlight');
+                activeMessageMenu.backdrop.remove();
+                activeMessageMenu.menu.remove();
+                activeMessageMenu = null;
+            }
         }
 
         function resetMessageEdit(clearInput = true) {
             editingMessage = null;
             document.getElementById('editing-message-banner').classList.add('hidden');
             document.getElementById('editing-message-banner').classList.remove('flex');
-            document.getElementById('send-btn').textContent = 'Send';
+            document.getElementById('editing-message-preview').textContent = '';
             if (clearInput) messageInputEl.value = '';
+            updateMessageInputMode();
             closeMessageActions();
         }
 
@@ -1666,10 +1775,11 @@
             if (roomId !== state.roomId || !isEditableTextMessage(message)) return;
             editingMessage = { roomId, msgId };
             messageInputEl.value = message.text;
+            document.getElementById('editing-message-preview').textContent = message.text;
             const banner = document.getElementById('editing-message-banner');
             banner.classList.remove('hidden');
             banner.classList.add('flex');
-            document.getElementById('send-btn').textContent = 'Save';
+            updateMessageInputMode();
             closeMessageActions();
             messageInputEl.focus();
         }
@@ -2290,6 +2400,7 @@
             document.getElementById('message-input').disabled = false;
             document.getElementById('send-btn').disabled = false;
             document.getElementById('photo-btn').disabled = false;
+            updateMessageInputMode();
             document.getElementById('report-btn').disabled = false;
             document.getElementById('next-btn').textContent = 'Random Chat';
 
@@ -2380,6 +2491,7 @@
             document.getElementById('message-input').disabled = true;
             document.getElementById('send-btn').disabled = true;
             document.getElementById('photo-btn').disabled = true;
+            updateMessageInputMode();
             document.getElementById('report-btn').disabled = true;
             document.getElementById('next-btn').textContent = 'Stop';
             updateChatHeaderActionButtons();
@@ -2695,6 +2807,7 @@
             document.getElementById('message-input').disabled = false;
             document.getElementById('send-btn').disabled = false;
             document.getElementById('photo-btn').disabled = false;
+            updateMessageInputMode();
             document.getElementById('report-btn').disabled = false;
             document.getElementById('next-btn').textContent = 'Next';
             document.getElementById('add-friend-text').textContent = 'Add Friend';
@@ -2766,9 +2879,14 @@
                     const msgId = change.doc.id;
                     if (change.type === 'removed') {
                         const bubble = findMessageBubble(msgId);
-                        if (bubble) bubble.closest('.message-wrapper').remove();
+                        if (bubble && activeMessageMenu
+                            && activeMessageMenu.wrapper === bubble.closest('.message-wrapper')) {
+                            closeMessageActions();
+                        }
+                        if (bubble && bubble.closest('.message-wrapper')) bubble.closest('.message-wrapper').remove();
                         state.renderedMsgIds.delete(msgId);
                         messageDataById.delete(messageKey(roomId, msgId));
+                        stopMessageAudio(msgId);
                         if (editingMessage && editingMessage.roomId === roomId && editingMessage.msgId === msgId) {
                             resetMessageEdit();
                         }
@@ -2780,8 +2898,7 @@
                         messageDataById.set(messageKey(roomId, msgId), data);
                         const bubble = findMessageBubble(msgId);
                         const textElement = bubble && bubble.querySelector('[data-message-text]');
-                        if (textElement && typeof data.text === 'string'
-                            && !data.imageData && !data.fileData && !data.callData) {
+                        if (textElement && isTextMessage(data)) {
                             textElement.textContent = data.text;
                             textElement.classList.toggle('hidden', data.text.length === 0);
                             setMessageEditedLabel(bubble, Boolean(data.edited));
@@ -2823,15 +2940,7 @@
 
                     if (!state.renderedMsgIds.has(m.id)) {
                         state.renderedMsgIds.add(m.id);
-                        appendMessageBubble(
-                            m.id,
-                            m.text || '',
-                            isMe,
-                            m.timestamp,
-                            m.imageData || null,
-                            Boolean(m.seen),
-                            Boolean(m.edited)
-                        );
+                        appendMessageBubble(m, isMe);
                         if (!isMe) playChime('msg');
                     } else if (isMe) {
                         const statusEl = document.getElementById(`msg-status-${m.id}`);
@@ -2851,6 +2960,7 @@
                 const saved = await editMyMessage(editingMessage.roomId, editingMessage.msgId, input.value);
                 if (saved) {
                     input.value = '';
+                    updateMessageInputMode();
                     document.getElementById('icebreakers-bar').classList.add('hidden');
                 }
                 return;
@@ -2863,6 +2973,7 @@
 
             closeMessageActions();
             input.value = '';
+            updateMessageInputMode();
             document.getElementById('icebreakers-bar').classList.add('hidden');
             await dispatchMessage(text, null);
         };
@@ -2939,6 +3050,249 @@
             reader.readAsDataURL(file);
         };
 
+        function setRecordingBarVisible(visible) {
+            const form = document.querySelector('#message-input').closest('form');
+            const bar = document.getElementById('recording-bar');
+            form.classList.toggle('hidden', visible);
+            bar.classList.toggle('hidden', !visible);
+            bar.classList.toggle('flex', visible);
+        }
+
+        function clearVoiceCapture(attempt) {
+            clearTimeout(attempt.stopTimer);
+            clearInterval(attempt.clockTimer);
+            attempt.stopTimer = null;
+            attempt.clockTimer = null;
+            if (attempt.stream) {
+                attempt.stream.getTracks().forEach(track => track.stop());
+                attempt.stream = null;
+            }
+        }
+
+        function resetVoiceRecording(attempt) {
+            if (attempt && voiceRecording !== attempt) return;
+            if (voiceRecording) clearVoiceCapture(voiceRecording);
+            voiceRecording = null;
+            setRecordingBarVisible(false);
+            document.getElementById('recording-timer').textContent = '0:00 / 1:00';
+            document.getElementById('recording-send-btn').disabled = false;
+            document.getElementById('recording-send-btn').textContent = 'Send';
+            document.querySelector('#recording-bar .voice-recording-dot').classList.add('voice-recording-dot');
+        }
+
+        function cancelVoiceRecording() {
+            const attempt = voiceRecording;
+            if (!attempt) {
+                setRecordingBarVisible(false);
+                return;
+            }
+            attempt.cancelled = true;
+            clearVoiceCapture(attempt);
+            voiceRecording = null;
+            if (attempt.recorder && attempt.recorder.state !== 'inactive') {
+                try {
+                    attempt.recorder.stop();
+                } catch (error) {
+                    console.warn('Voice recorder stop failed:', error);
+                }
+            }
+            setRecordingBarVisible(false);
+            document.getElementById('recording-timer').textContent = '0:00 / 1:00';
+            document.getElementById('recording-send-btn').disabled = false;
+        }
+        window.cancelVoiceRecording = cancelVoiceRecording;
+
+        function stopVoiceRecording(sendAfterStop) {
+            const attempt = voiceRecording;
+            if (!attempt || attempt.status !== 'recording') return;
+            attempt.sendAfterStop = attempt.sendAfterStop || sendAfterStop;
+            attempt.status = 'processing';
+            clearVoiceCapture(attempt);
+            document.getElementById('recording-send-btn').disabled = true;
+            document.getElementById('recording-timer').textContent =
+                `${formatAudioTime((Date.now() - attempt.startedAt) / 1000)} / 1:00`;
+            try {
+                attempt.recorder.stop();
+            } catch (error) {
+                console.error('Voice recorder stop failed:', error);
+                showToast('Could not finish recording');
+                resetVoiceRecording(attempt);
+            }
+        }
+
+        window.startVoiceRecording = async () => {
+            if (state.status !== 'connected' && state.status !== 'friend_chat') return;
+            if (editingMessage || voiceRecording) return;
+            if (rtcState.callId || rtcState.localStream) {
+                showToast('End call before recording a voice note');
+                return;
+            }
+            if (typeof MediaRecorder === 'undefined') {
+                showToast('Voice recording is not supported in this browser');
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Microphone recording is not supported in this browser');
+                return;
+            }
+
+            const attempt = {
+                roomId: state.roomId,
+                status: 'requesting',
+                cancelled: false,
+                stream: null,
+                recorder: null,
+                chunks: [],
+                startedAt: 0,
+                stopTimer: null,
+                clockTimer: null,
+                sendAfterStop: false
+            };
+            voiceRecording = attempt;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (voiceRecording !== attempt || attempt.cancelled
+                    || state.roomId !== attempt.roomId
+                    || (state.status !== 'connected' && state.status !== 'friend_chat')) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                attempt.stream = stream;
+                const mimeCandidates = [
+                    'audio/webm;codecs=opus',
+                    'audio/webm',
+                    'audio/mp4'
+                ];
+                let mimeType = '';
+                if (typeof MediaRecorder.isTypeSupported === 'function') {
+                    mimeType = mimeCandidates.find(candidate => {
+                        try {
+                            return MediaRecorder.isTypeSupported(candidate);
+                        } catch (error) {
+                            return false;
+                        }
+                    }) || '';
+                }
+                try {
+                    attempt.recorder = new MediaRecorder(stream, {
+                        ...(mimeType ? { mimeType } : {}),
+                        audioBitsPerSecond: 16000
+                    });
+                } catch (optionsError) {
+                    try {
+                        attempt.recorder = new MediaRecorder(stream);
+                    } catch (recorderError) {
+                        throw recorderError;
+                    }
+                }
+                attempt.recorder.addEventListener('dataavailable', event => {
+                    if (event.data && event.data.size) attempt.chunks.push(event.data);
+                });
+                attempt.recorder.addEventListener('error', event => {
+                    console.error('Voice recording failed:', event.error || event);
+                    showToast('Voice recording failed');
+                    cancelVoiceRecording();
+                });
+                attempt.recorder.addEventListener('stop', () => {
+                    clearVoiceCapture(attempt);
+                    if (attempt.cancelled || voiceRecording !== attempt) return;
+                    const actualDuration = Math.min(60, Math.max(1,
+                        Math.round((Date.now() - attempt.startedAt) / 1000)));
+                    const blobType = attempt.recorder.mimeType
+                        || (attempt.chunks[0] && attempt.chunks[0].type)
+                        || mimeType
+                        || 'audio/webm';
+                    const blob = new Blob(attempt.chunks, { type: blobType });
+                    if (!blob.size) {
+                        showToast('No audio was recorded');
+                        resetVoiceRecording(attempt);
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        if (voiceRecording !== attempt || attempt.cancelled) return;
+                        const audioData = typeof reader.result === 'string' ? reader.result : '';
+                        if (!audioData || audioData.length > 500 * 1024) {
+                            showToast('Voice message is too large to send');
+                            resetVoiceRecording(attempt);
+                            return;
+                        }
+                        attempt.audioData = audioData;
+                        attempt.duration = actualDuration;
+                        attempt.status = 'ready';
+                        document.getElementById('recording-timer').textContent =
+                            `${formatAudioTime(actualDuration)} / 1:00`;
+                        document.getElementById('recording-send-btn').disabled = false;
+                        document.querySelector('#recording-bar .voice-recording-dot').classList.remove('voice-recording-dot');
+                        if (attempt.sendAfterStop) window.sendVoiceRecording();
+                    };
+                    reader.onerror = () => {
+                        if (voiceRecording !== attempt) return;
+                        showToast('Could not prepare voice message');
+                        resetVoiceRecording(attempt);
+                    };
+                    reader.readAsDataURL(blob);
+                });
+
+                attempt.recorder.start();
+                attempt.status = 'recording';
+                attempt.startedAt = Date.now();
+                setRecordingBarVisible(true);
+                document.getElementById('recording-send-btn').disabled = false;
+                document.getElementById('recording-timer').textContent = '0:00 / 1:00';
+                lucide.createIcons();
+                attempt.clockTimer = setInterval(() => {
+                    if (voiceRecording !== attempt || attempt.status !== 'recording') return;
+                    const elapsed = Math.min(60, (Date.now() - attempt.startedAt) / 1000);
+                    document.getElementById('recording-timer').textContent =
+                        `${formatAudioTime(elapsed)} / 1:00`;
+                }, 250);
+                attempt.stopTimer = setTimeout(() => stopVoiceRecording(false), 60000);
+            } catch (error) {
+                if (attempt.stream) attempt.stream.getTracks().forEach(track => track.stop());
+                if (voiceRecording === attempt) voiceRecording = null;
+                setRecordingBarVisible(false);
+                if (error && error.name === 'NotAllowedError') {
+                    showToast('Allow microphone access to record a voice note');
+                } else if (error && error.name === 'NotFoundError') {
+                    showToast('No microphone was found');
+                } else if (error && error.name === 'NotReadableError') {
+                    showToast('Microphone is already in use');
+                } else {
+                    console.error('Voice recording setup failed:', error);
+                    showToast('Could not start voice recording');
+                }
+            }
+        };
+
+        window.sendVoiceRecording = async () => {
+            const attempt = voiceRecording;
+            if (!attempt) return;
+            if (attempt.status === 'recording') {
+                stopVoiceRecording(true);
+                return;
+            }
+            if (attempt.status !== 'ready') return;
+            if (state.roomId !== attempt.roomId
+                || (state.status !== 'connected' && state.status !== 'friend_chat')) {
+                resetVoiceRecording(attempt);
+                return;
+            }
+            attempt.status = 'sending';
+            document.getElementById('recording-send-btn').disabled = true;
+            const sent = await dispatchVoiceMessage(attempt.audioData, attempt.duration, attempt.roomId);
+            if (sent) {
+                document.getElementById('icebreakers-bar').classList.add('hidden');
+                resetVoiceRecording(attempt);
+            } else if (voiceRecording === attempt) {
+                attempt.status = 'ready';
+                document.getElementById('recording-send-btn').disabled = false;
+            }
+        };
+
+        window.addEventListener('pagehide', cancelVoiceRecording);
+        window.addEventListener('beforeunload', cancelVoiceRecording);
+
         async function dispatchMessage(text, imageData) {
             clearMyTypingFlag();
             if (useFirebase && currentUser && state.roomId) {
@@ -2958,6 +3312,33 @@
                 } catch (err) {
                     showToast('Failed to send message');
                 }
+            }
+        }
+
+        async function dispatchVoiceMessage(audioData, duration, roomId) {
+            if (!useFirebase || !currentUser || roomId !== state.roomId) return false;
+            try {
+                const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chat_rooms', roomId, 'messages');
+                await addDoc(msgsCol, {
+                    senderId: currentUser.uid,
+                    text: '',
+                    imageData: null,
+                    timestamp: Date.now(),
+                    seen: false,
+                    type: 'audio',
+                    audioData,
+                    duration
+                });
+                return true;
+            } catch (error) {
+                const code = error && error.code ? error.code.replace(/^firestore\//, '') : '';
+                if (code === 'resource-exhausted' || code === 'permission-denied') {
+                    showToast('Could not send voice message. Please try again.');
+                } else {
+                    console.error('Voice message send failed:', error);
+                    showToast('Could not send voice message');
+                }
+                return false;
             }
         }
 
@@ -2995,12 +3376,221 @@
             }
         }
 
-        document.addEventListener('click', event => {
-            if (!event.target.closest('.message-wrapper[data-own-message]')) closeMessageActions();
-        });
+        function formatAudioTime(seconds) {
+            const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+            return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, '0')}`;
+        }
 
-        function appendMessageBubble(msgId, text, isMe, timestamp, imageData = null, isSeen = false, isEdited = false) {
+        function makeAudioIcon(name) {
+            const icon = document.createElement('i');
+            icon.dataset.lucide = name;
+            icon.className = 'w-4 h-4';
+            return icon;
+        }
+
+        function appendAudioPlayer(bubble, msgId, audioData, duration) {
+            if (typeof audioData !== 'string'
+                || !/^data:audio\/[a-z0-9.+-]+(?:;[^,]*)?;base64,/i.test(audioData)) return;
+            const player = document.createElement('div');
+            player.className = 'flex items-center gap-2 min-w-[190px] max-w-full';
+            const playButton = document.createElement('button');
+            playButton.type = 'button';
+            playButton.dataset.audioControl = 'true';
+            playButton.className = 'w-8 h-8 flex-shrink-0 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center';
+            playButton.setAttribute('aria-label', 'Play voice message');
+            playButton.appendChild(makeAudioIcon('play'));
+
+            const audio = new Audio(audioData);
+            audio.preload = 'metadata';
+            messageAudioById.set(msgId, audio);
+            const durationSeconds = Math.max(0, Number(duration) || 0);
+            const progress = document.createElement('input');
+            progress.type = 'range';
+            progress.min = '0';
+            progress.max = String(durationSeconds || 1);
+            progress.step = '0.1';
+            progress.value = '0';
+            progress.dataset.audioControl = 'true';
+            progress.setAttribute('aria-label', 'Voice message progress');
+            progress.className = 'min-w-0 flex-1 h-1 accent-current cursor-pointer';
+            const time = document.createElement('span');
+            time.className = 'text-[10px] whitespace-nowrap opacity-80';
+            time.dataset.audioTime = 'true';
+            time.textContent = `${formatAudioTime(0)} / ${formatAudioTime(durationSeconds)}`;
+
+            const stopEvent = event => event.stopPropagation();
+            playButton.addEventListener('pointerdown', stopEvent);
+            progress.addEventListener('pointerdown', stopEvent);
+            playButton.addEventListener('click', event => {
+                event.stopPropagation();
+                if (audio.paused) {
+                    messageAudioById.forEach((otherAudio, otherId) => {
+                        if (otherId !== msgId && !otherAudio.paused) otherAudio.pause();
+                    });
+                    audio.play().catch(() => showToast('Could not play this voice message'));
+                } else {
+                    audio.pause();
+                }
+            });
+            progress.addEventListener('input', event => {
+                event.stopPropagation();
+                audio.currentTime = Number(progress.value);
+            });
+            progress.addEventListener('click', stopEvent);
+            audio.addEventListener('play', () => {
+                playButton.replaceChildren(makeAudioIcon('pause'));
+                playButton.setAttribute('aria-label', 'Pause voice message');
+                lucide.createIcons();
+            });
+            audio.addEventListener('pause', () => {
+                playButton.replaceChildren(makeAudioIcon('play'));
+                playButton.setAttribute('aria-label', 'Play voice message');
+                lucide.createIcons();
+            });
+            audio.addEventListener('timeupdate', () => {
+                progress.value = String(audio.currentTime);
+                time.textContent = `${formatAudioTime(audio.currentTime)} / ${formatAudioTime(audio.duration || durationSeconds)}`;
+            });
+            audio.addEventListener('loadedmetadata', () => {
+                if (Number.isFinite(audio.duration)) progress.max = String(audio.duration);
+            });
+            audio.addEventListener('ended', () => {
+                audio.currentTime = 0;
+                progress.value = '0';
+                time.textContent = `${formatAudioTime(0)} / ${formatAudioTime(audio.duration || durationSeconds)}`;
+            });
+            player.append(playButton, progress, time);
+            bubble.appendChild(player);
+        }
+
+        function openMessageActionMenu(bubble, x, y) {
+            const msgId = bubble && bubble.dataset.msgId;
+            const roomId = state.roomId;
+            const message = msgId && messageDataById.get(messageKey(roomId, msgId));
+            if (!currentUser || !message || typeof message.senderId !== 'string'
+                || message.type === 'system' || message.type === 'info' || message.isSystem === true) return;
+            const ownMessage = message.senderId === currentUser.uid;
+            const canCopy = isTextMessage(message);
+            if (!ownMessage && !canCopy) return;
+
+            closeMessageActions();
+            const wrapper = bubble.closest('.message-wrapper');
+            const backdrop = document.createElement('div');
+            backdrop.className = 'message-action-backdrop';
+            backdrop.setAttribute('aria-hidden', 'true');
+            backdrop.addEventListener('click', closeMessageActions);
+
+            const menu = document.createElement('div');
+            menu.className = 'message-action-menu';
+            menu.setAttribute('role', 'menu');
+            const addAction = (iconName, label, action, isDelete = false) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.setAttribute('role', 'menuitem');
+                if (isDelete) button.classList.add('delete-action');
+                button.appendChild(makeAudioIcon(iconName));
+                const labelNode = document.createElement('span');
+                labelNode.textContent = label;
+                button.appendChild(labelNode);
+                button.addEventListener('click', async event => {
+                    event.stopPropagation();
+                    closeMessageActions();
+                    await action();
+                });
+                menu.appendChild(button);
+            };
+            if (ownMessage && isEditableTextMessage(message)) {
+                addAction('pencil', 'Edit', () => startEditingMessage(roomId, msgId));
+            }
+            if (canCopy) {
+                addAction('copy', 'Copy', async () => {
+                    try {
+                        await navigator.clipboard.writeText(message.text);
+                        showToast('Copied');
+                    } catch (error) {
+                        console.warn('Message copy failed:', error);
+                        showToast('Could not copy message');
+                    }
+                });
+            }
+            if (ownMessage) {
+                addAction('trash-2', 'Delete', async () => {
+                    const confirmed = await showConfirmModal(
+                        'Delete message?',
+                        'This message will be removed for everyone.',
+                        'Delete',
+                        true
+                    );
+                    if (confirmed) await deleteMyMessage(roomId, msgId);
+                }, true);
+            }
+
+            const bottomSheet = window.matchMedia('(max-width: 540px)').matches;
+            if (bottomSheet) menu.classList.add('bottom-sheet');
+            document.body.append(backdrop, menu);
+            wrapper.classList.add('menu-spotlight');
+            activeMessageMenu = { wrapper, backdrop, menu };
+            if (!bottomSheet) {
+                const bounds = menu.getBoundingClientRect();
+                const left = Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8));
+                const top = Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8));
+                menu.style.left = `${left}px`;
+                menu.style.top = `${top}px`;
+            }
+            lucide.createIcons();
+        }
+
+        const messagesStreamEl = document.getElementById('messages-stream');
+        messagesStreamEl.addEventListener('pointerdown', event => {
+            if (event.pointerType !== 'touch' || event.button !== 0 || !event.isPrimary) return;
+            const bubble = event.target.closest('[data-msg-id]');
+            if (!bubble || !messagesStreamEl.contains(bubble)
+                || event.target.closest('button, input, audio, [data-audio-control]')) return;
+            const message = messageDataById.get(messageKey(state.roomId, bubble.dataset.msgId));
+            if (!currentUser || !message || typeof message.senderId !== 'string'
+                || message.type === 'system' || message.type === 'info' || message.isSystem === true
+                || (message.senderId !== currentUser.uid && !isTextMessage(message))) return;
+            closeMessageActions();
+            messageHoldPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, bubble };
+            messageHoldTimer = setTimeout(() => {
+                const heldBubble = messageHoldPointer && messageHoldPointer.bubble;
+                stopMessageHold();
+                if (heldBubble) {
+                    openMessageActionMenu(heldBubble, event.clientX, event.clientY);
+                    if (navigator.vibrate) navigator.vibrate(25);
+                }
+            }, 475);
+        });
+        document.addEventListener('pointermove', event => {
+            if (!messageHoldPointer || event.pointerId !== messageHoldPointer.id) return;
+            if (Math.hypot(event.clientX - messageHoldPointer.x, event.clientY - messageHoldPointer.y) > 10) {
+                stopMessageHold();
+            }
+        }, { passive: true });
+        document.addEventListener('pointerup', event => {
+            if (messageHoldPointer && event.pointerId === messageHoldPointer.id) stopMessageHold();
+        });
+        document.addEventListener('pointercancel', stopMessageHold);
+        messagesStreamEl.addEventListener('contextmenu', event => {
+            const bubble = event.target.closest('[data-msg-id]');
+            if (!bubble || !messagesStreamEl.contains(bubble)) return;
+            if (event.target.closest('button, input, audio, [data-audio-control]')) return;
+            const message = messageDataById.get(messageKey(state.roomId, bubble.dataset.msgId));
+            if (!currentUser || !message || typeof message.senderId !== 'string'
+                || message.type === 'system' || message.type === 'info' || message.isSystem === true) return;
+            if (message.senderId !== currentUser.uid && !isTextMessage(message)) return;
+            event.preventDefault();
+            openMessageActionMenu(bubble, event.clientX, event.clientY);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeMessageActions();
+        });
+        document.addEventListener('scroll', closeMessageActions, true);
+
+        function appendMessageBubble(message, isMe) {
             const stream = document.getElementById('messages-stream');
+            const { id: msgId, text = '', timestamp, imageData = null, audioData = null,
+                duration = 0, seen = false, edited = false } = message;
             const wrapper = document.createElement('div');
             wrapper.className = `message-wrapper flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
 
@@ -3010,10 +3600,11 @@
 
             const bubble = document.createElement('div');
             bubble.dataset.msgId = msgId;
+            bubble.dataset.messageType = message.type || 'text';
             if (isMe) bubble.dataset.ownMessage = 'true';
-            bubble.className = isMe
+            bubble.className = `message-bubble ${isMe
                 ? 'max-w-[82%] sm:max-w-[70%] rounded-2xl rounded-br-sm px-3.5 py-2 bg-blue-600 text-white text-sm shadow-sm'
-                : 'max-w-[82%] sm:max-w-[70%] rounded-2xl rounded-bl-sm px-3.5 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 text-sm shadow-sm';
+                : 'max-w-[82%] sm:max-w-[70%] rounded-2xl rounded-bl-sm px-3.5 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 text-sm shadow-sm'}`;
 
             const hasValidImageData = typeof imageData === 'string'
                 && /^data:image\/(jpeg|png|webp);base64,/.test(imageData);
@@ -3046,9 +3637,11 @@
                 bubble.appendChild(photoContainer);
             }
 
+            if (audioData) appendAudioPlayer(bubble, msgId, audioData, duration);
+
             const textElement = document.createElement('p');
             textElement.dataset.messageText = 'true';
-            textElement.className = hasValidImageData ? 'mt-1.5 break-words' : 'break-words';
+            textElement.className = hasValidImageData || audioData ? 'mt-1.5 break-words' : 'break-words';
             textElement.textContent = text;
             if (!text) textElement.classList.add('hidden');
             bubble.appendChild(textElement);
@@ -3067,64 +3660,21 @@
                 if (isMe) {
                     const statusSpan = document.createElement('span');
                     statusSpan.id = `msg-status-${msgId}`;
-                    statusSpan.className = isSeen ? 'font-semibold text-white' : 'text-blue-100/80';
-                    statusSpan.textContent = isSeen ? ' • Seen' : ' • Sent';
+                    statusSpan.className = seen ? 'font-semibold text-white' : 'text-blue-100/80';
+                    statusSpan.textContent = seen ? ' • Seen' : ' • Sent';
                     metaRow.appendChild(statusSpan);
                 }
 
                 bubble.appendChild(metaRow);
-                if (isEdited) setMessageEditedLabel(bubble, true);
+                if (edited) setMessageEditedLabel(bubble, true);
             }
 
-            if (isMe) {
-                wrapper.dataset.ownMessage = 'true';
-                const actions = document.createElement('div');
-                actions.className = 'message-actions';
-                const makeActionButton = (icon, label, onClick) => {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.title = label;
-                    button.setAttribute('aria-label', label);
-                    button.className = 'p-1 rounded-full bg-white/95 dark:bg-gray-800/95 text-gray-500 dark:text-gray-300 shadow-sm hover:text-blue-600 dark:hover:text-blue-400';
-                    const iconElement = document.createElement('i');
-                    iconElement.dataset.lucide = icon;
-                    iconElement.className = 'w-3.5 h-3.5';
-                    button.appendChild(iconElement);
-                    button.addEventListener('click', event => {
-                        event.stopPropagation();
-                        onClick();
-                    });
-                    return button;
-                };
-                const message = messageDataById.get(messageKey(state.roomId, msgId));
-                if (isEditableTextMessage(message)) {
-                    actions.appendChild(makeActionButton('pencil', 'Edit message', () => {
-                        startEditingMessage(state.roomId, msgId);
-                    }));
-                }
-                actions.appendChild(makeActionButton('trash-2', 'Delete message', async () => {
-                    closeMessageActions();
-                    const confirmed = await showConfirmModal(
-                        'Delete message?',
-                        'This message will be removed for everyone.',
-                        'Delete',
-                        true
-                    );
-                    if (confirmed) await deleteMyMessage(state.roomId, msgId);
-                }));
-                wrapper.appendChild(actions);
-                bubble.addEventListener('click', event => {
-                    if (event.target.closest('button, img')) return;
-                    const wasOpen = wrapper.classList.contains('actions-open');
-                    closeMessageActions();
-                    if (!wasOpen) wrapper.classList.add('actions-open');
-                });
-            }
+            if (isMe) wrapper.dataset.ownMessage = 'true';
 
             wrapper.appendChild(senderLabel);
             wrapper.appendChild(bubble);
             stream.appendChild(wrapper);
-            if (isMe) lucide.createIcons();
+            if (audioData || isMe) lucide.createIcons();
             stream.scrollTop = stream.scrollHeight;
         }
 
@@ -3657,6 +4207,7 @@
             document.getElementById('message-input').disabled = true;
             document.getElementById('send-btn').disabled = true;
             document.getElementById('photo-btn').disabled = true;
+            updateMessageInputMode();
             document.getElementById('match-badge').classList.add('hidden');
             document.getElementById('online-dot').classList.add('hidden');
             document.getElementById('friend-request-banner').classList.add('hidden');
@@ -3690,6 +4241,9 @@
         }
 
         function cleanupSession(cleanupFriendListeners = false) {
+            cancelVoiceRecording();
+            stopAllMessageAudio();
+            closeMessageActions();
             clearMyTypingFlag();
             resetPartnerTypingSources();
             clearTimeout(state.interestFallbackTimer);
