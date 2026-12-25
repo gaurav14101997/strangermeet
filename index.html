@@ -2420,7 +2420,7 @@
             state.renderedMsgIds.clear();
 
             document.getElementById('lobby-view').classList.add('hidden');
-            document.getElementById('adsense-info-section').classList.add('hidden');
+            document.getElementById('landing-editorial').classList.add('hidden');
             const chatView = document.getElementById('chat-view');
             chatView.classList.remove('hidden');
             chatView.classList.add('flex');
@@ -2482,10 +2482,11 @@
             localStorage.setItem('sm_alias', rawAlias);
 
             document.getElementById('lobby-view').classList.add('hidden');
-            document.getElementById('adsense-info-section').classList.add('hidden');
+            document.getElementById('landing-editorial').classList.add('hidden');
             const chatView = document.getElementById('chat-view');
             chatView.classList.remove('hidden');
             chatView.classList.add('flex');
+            window.scrollTo(0, 0);
 
             await bootPromise;
             if (!useFirebase || !currentUser) {
@@ -4232,7 +4233,7 @@
             chatView.classList.add('hidden');
             chatView.classList.remove('flex');
             document.getElementById('lobby-view').classList.remove('hidden');
-            document.getElementById('adsense-info-section').classList.remove('hidden');
+            document.getElementById('landing-editorial').classList.remove('hidden');
 
             if (hasActiveCall) {
                 endCall(true).catch(error => console.error('Call cleanup failed:', error));
@@ -4351,7 +4352,7 @@
             document.getElementById('chat-view').classList.add('hidden');
             document.getElementById('chat-view').classList.remove('flex');
             document.getElementById('lobby-view').classList.remove('hidden');
-            document.getElementById('adsense-info-section').classList.remove('hidden');
+            document.getElementById('landing-editorial').classList.remove('hidden');
             showToast('User reported and blocked');
             await leavePromise;
             await reportPromise;
