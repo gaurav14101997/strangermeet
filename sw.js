@@ -6,11 +6,16 @@ self.addEventListener('activate', event => {
     event.waitUntil(self.clients.claim());
 });
 
-const CACHE_NAME = 'strangermeet-network-v1';
+const CACHE_NAME = 'strangermeet-network-v2';
 
 self.addEventListener('fetch', event => {
     const requestUrl = new URL(event.request.url);
-    if (event.request.method !== 'GET' || requestUrl.origin !== self.location.origin || requestUrl.pathname === '/ads.txt') return;
+    const bypassPaths = ['/ads.txt', '/robots.txt', '/sitemap.xml'];
+    if (event.request.method !== 'GET'
+        || requestUrl.origin !== self.location.origin
+        || bypassPaths.includes(requestUrl.pathname)
+        || requestUrl.pathname.endsWith('.html')
+        || requestUrl.pathname.startsWith('/guides/')) return;
 
     event.respondWith((async () => {
         let response;
