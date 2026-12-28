@@ -92,7 +92,7 @@ h3 { margin: 22px 0 8px; font-size: 18px; }
 @media (max-width: 760px) {
   .site-header { height: auto; min-height: 64px; }
   .nav-inner { padding: 10px 16px; flex-wrap: wrap; }
-  .nav-links { width: 100%; order: 2; gap: 12px; overflow-x: auto; padding: 4px 0; }
+  .nav-links { width: 100%; order: 2; flex-wrap: wrap; justify-content: center; gap: 8px 12px; padding: 4px 0; }
   .nav-links a { white-space: nowrap; }
   .card-grid, .directory-grid { grid-template-columns: 1fr; }
   .article-wrap { padding-top: 32px; }
