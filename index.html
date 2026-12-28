@@ -94,7 +94,7 @@
         .flex-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .home-card p { line-height: 1.65; }
         .home-kicker { margin: 0 0 8px; color: var(--primary); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-        .home-feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+        .home-feature-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
         .home-feature h2, .home-feature h3 { margin: 0 0 8px; font-size: 17px; }
         .home-feature p { margin: 0; font-size: 14px; }
         .home-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
@@ -196,25 +196,26 @@
             <section class="article-card home-card" aria-labelledby="about-heading">
                 <p class="home-kicker">About StrangerMeet</p>
                 <h2 id="about-heading">A simple place for respectful 18+ conversation</h2>
-                <p>StrangerMeet is a browser-based random chat service designed for adults who want to talk to someone new without a mandatory phone number or lengthy profile. Choose an optional nickname and interests, start an anonymous one-on-one chat, then decide whether to continue, add a friend, or leave. The app includes short voice notes, long-press Edit/Delete/Copy controls, and mutually accepted friend calls.</p>
-                <p>Direct audio and video calls use WebRTC. Text and photo messages use the app's online chat infrastructure, while optional Google Sign-In helps users keep friend relationships. Never share passwords, OTPs, financial credentials, addresses, or explicit private information. StrangerMeet does not guarantee a participant's identity and encourages users to leave or report behavior that feels unsafe.</p>
+                <p>StrangerMeet is for adults who want to meet someone for a quick, anonymous 1-on-1 conversation. It runs in a browser, with no mandatory phone number or lengthy profile form. Choose a nickname and a few interests if you want, confirm that you are 18+, and enter the matching queue.</p>
+                <p>Unlike a feed or social profile, StrangerMeet keeps the focus on the current chat. Text, photos, and short voice notes can move through the app's online infrastructure. Mutually accepted friends can make voice or video calls, and you can leave or switch chats at any point.</p>
             </section>
 
             <section class="home-feature-grid" aria-label="StrangerMeet features">
-                <article class="card home-feature"><h2>Anonymous Text Chat</h2><p>Start with an optional nickname and interest tags, then match for a real-time conversation.</p></article>
-                <article class="card home-feature"><h2>Short Voice Notes</h2><p>Record a brief audio message with clear microphone controls and cancel/send actions.</p></article>
-                <article class="card home-feature"><h2>P2P Video & Voice Calls</h2><p>Accepted friends can use browser-based calls with relay fallback when networks require it.</p></article>
-                <article class="card home-feature"><h2>Edit/Delete/Copy Controls</h2><p>Use the touch long-press or desktop menu to manage eligible text messages.</p></article>
+                <article class="card home-feature"><h2>Optional Nickname &amp; Up to 6 Interests</h2><p>Set a nickname and choose shared interest tags, or keep the setup minimal.</p></article>
+                <article class="card home-feature"><h2>Long-Press Edit, Delete &amp; Copy</h2><p>Long-press eligible text messages to edit, delete, or copy them.</p></article>
+                <article class="card home-feature"><h2>Inline Voice Notes</h2><p>Record and send short voice messages directly inside the chat.</p></article>
+                <article class="card home-feature"><h2>Friend-Only WebRTC Calls</h2><p>After mutual friend approval, make voice or video calls with a relay fallback when needed.</p></article>
+                <article class="card home-feature"><h2>Ad-Free Live Chat Page</h2><p>The live chat page has no Google AdSense scripts or ad units.</p></article>
             </section>
 
             <section class="article-card home-card" aria-labelledby="how-heading">
                 <h2 id="how-heading">How StrangerMeet Works</h2>
-                <p><strong>StrangerMeet (strangermeet.in)</strong> is a fast, browser-based 1-on-1 social discovery and communication platform built for genuine, respectful conversations. Unlike traditional social networks that require lengthy sign-up forms, email verification, or phone numbers, StrangerMeet connects you with another online user while keeping your identity private until you choose to connect as friends.</p>
+                <p>The basic flow stays simple: set the minimum 18+ details, wait for a match, and decide what to share.</p>
                 <div class="home-steps">
-                    <article class="home-step"><span class="step-number">1</span><h3>Choose Your Interests</h3><p>Enter a nickname and add up to six interest tags—such as music, cricket, movies, coding, or travel—to spark meaningful conversations. If no shared-interest match is online after 10 seconds, the search broadens to any available stranger.</p></article>
-                    <article class="home-step"><span class="step-number">2</span><h3>Instant 1-on-1 Chat & Photos</h3><p>Chat in real time with low-latency messaging and image sharing. Incoming photos stay blurred until you choose to reveal them. Not enjoying the vibe? Click Next to switch to someone new.</p></article>
-                    <article class="home-step"><span class="step-number">3</span><h3>Add Friends & Free Calls</h3><p>Send a mutual friend request. Once accepted, you can message anytime and make free encrypted voice and video calls.</p></article>
-                    <article class="home-step"><span class="step-number">4</span><h3>Leave or Report Anytime</h3><p>End a match with Next, manage messages, mute or end calls, and report harassment or scams without losing control.</p></article>
+                    <article class="home-step"><span class="step-number">1</span><h3>Open Chat</h3><p>Visit <strong>/chat.html</strong> in a modern browser. No phone number or long profile is required.</p></article>
+                    <article class="home-step"><span class="step-number">2</span><h3>Set Up the Match</h3><p>Add an optional nickname and up to six interest tags, then confirm the 18+ rules.</p></article>
+                    <article class="home-step"><span class="step-number">3</span><h3>Talk and Share</h3><p>Send text, photos, or short voice notes. Long-press eligible text for Edit, Delete, or Copy.</p></article>
+                    <article class="home-step"><span class="step-number">4</span><h3>Stay in Control</h3><p>Leave or switch chats whenever you want, or add and accept friends for later calling.</p></article>
                 </div>
             </section>
 
@@ -222,12 +223,12 @@
                 <h2 id="safety-heading">Safety & Privacy</h2>
                 <p>StrangerMeet is intended for adults 18 and older. Keep control of your personal information, respect other people's boundaries, and leave or report behavior that feels unsafe.</p>
                 <ul class="home-safety-list">
-                    <li><strong>18+ Adults Only</strong>Minors are not permitted to use this service.</li>
-                    <li><strong>Zero Tolerance for Abuse</strong>Harassment, hate speech, explicit content, threats, and commercial spam can result in disconnection and reporting.</li>
-                    <li><strong>Mutual Consent for Calls</strong>Voice and video calling unlock only after both users accept a friend request.</li>
-                    <li><strong>Protect Personal Information</strong>Never share addresses, passwords, financial information, or government IDs with strangers.</li>
+                    <li><strong>Leave or Switch</strong>End a chat through the instant leave/switch control whenever it stops feeling comfortable.</li>
+                    <li><strong>Report or Block</strong>Use the reporting and blocking controls for harassment, scams, threats, or unwanted behavior.</li>
+                    <li><strong>Calls Need Mutual Approval</strong>Voice and video calls are available only between friends who both accepted.</li>
+                    <li><strong>Do Not Share Secrets</strong>Keep passwords, OTPs, financial details, and identifying documents out of chat.</li>
                 </ul>
-                <p>Calls use peer-to-peer WebRTC encryption. The service does not verify a participant's identity or guarantee that every match will be suitable.</p>
+                <p>Friend calls use WebRTC, with TURN relay fallback when a direct route is blocked. StrangerMeet does not verify a stranger's identity or honesty, and chat messages remain subject to app infrastructure.</p>
                 <a href="/safety.html">Read the Safety Guide</a> · <a href="/privacy.html">Read the Privacy Policy</a>
             </section>
 
@@ -237,19 +238,19 @@
                     <a href="/guides/">Browse all guides</a>
                 </div>
                 <div class="home-guides">
-                    <a href="/guides/safe-anonymous-chat-guide.html"><strong>Safe anonymous chat checklist</strong><span>Protect privacy and leave uncomfortable chats quickly.</span></a>
-                    <a href="/guides/conversation-starters-strangers.html"><strong>30+ conversation starters</strong><span>Thoughtful topics for music, games, travel, and culture.</span></a>
-                    <a href="/guides/webrtc-video-call-privacy-explained.html"><strong>WebRTC call privacy explained</strong><span>Understand signaling, STUN, TURN, and relay traffic.</span></a>
-                    <a href="/guides/spotting-online-scams-impersonation.html"><strong>Spotting scams and impersonation</strong><span>Recognize OTP, UPI, link, and social engineering tricks.</span></a>
+                    <a href="/guides/safe-anonymous-chat-guide.html"><strong>Safe Anonymous Chat</strong><span>Set boundaries and keep personal details out of stranger conversations.</span></a>
+                    <a href="/guides/conversation-starters-strangers.html"><strong>Conversation Starters</strong><span>Find easy, respectful topics for an opening chat.</span></a>
+                    <a href="/guides/webrtc-video-call-privacy-explained.html"><strong>WebRTC Calls and Privacy</strong><span>See how friend calls connect and when a relay may carry traffic.</span></a>
+                    <a href="/guides/spotting-online-scams-impersonation.html"><strong>Scams and Impersonation</strong><span>Check suspicious job, UPI, OTP, and social-profile requests.</span></a>
                 </div>
             </section>
 
             <section class="article-card home-card home-faq" aria-labelledby="faq-heading">
                 <h2 id="faq-heading">Frequently Asked Questions</h2>
-                <details><summary>Is StrangerMeet free to use?</summary><p>Yes. Random one-on-one text chat, photo sharing, adding friends, and friend calls are free.</p></details>
-                <details><summary>Do I need an account or phone number?</summary><p>No phone number or lengthy profile is required. Optional Google Sign-In can help keep friend relationships.</p></details>
-                <details><summary>How do voice and video calls work?</summary><p>Calls unlock after a friend request is accepted and use browser-based peer-to-peer connections.</p></details>
-                <details><summary>How can I report inappropriate behavior?</summary><p>Use the report control in a chat or leave immediately. For site-related concerns, contact us.</p></details>
+                <details><summary>Is the core chat free?</summary><p>Yes. Anonymous 1-on-1 text chat is free, and no phone number or long profile is required.</p></details>
+                <details><summary>Do I need Google Sign-In?</summary><p>No for text chat. Google Sign-In is optional and lets users save a Friends list.</p></details>
+                <details><summary>How do friend calls work?</summary><p>Both users must accept a friend request. Calls use WebRTC, with TURN relay fallback if a direct route is blocked.</p></details>
+                <details><summary>Are ads shown in the live chat page?</summary><p>No. <strong>/chat.html</strong> is kept without AdSense scripts or ad units; public editorial pages may show ads.</p></details>
                 <a href="/faq.html">Read the full FAQ</a>
             </section>
         </div>
